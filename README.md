@@ -31,7 +31,7 @@ python3 -m http.server 0
 
 | Onglet | Fonctions |
 |---|---|
-| 🗺️ **Cartes** | Éditeur de cartes multi-grilles : murs, eau, terrain difficile, portes, fosses, lave ; peinture au clic-glisser ; **brouillard de guerre** (voile côté MJ, masquage total côté joueur) ; jetons déplaçables avec PV/CA, masquage individuel, tailles multiples ; gestion de plusieurs cartes par campagne |
+| 🗺️ **Cartes** | Éditeur de cartes multi-grilles : murs, eau, terrain difficile, portes, fosses, lave ; peinture au clic-glisser ; **5 thèmes visuels** (donjon, plaine, caverne, désert, neige) avec textures procédurales ; **brouillard de guerre** (voile côté MJ, masquage total côté joueur) ; **outil ping 📍** pour signaler un point ; **décor & obstacles** (arbres, rochers, coffres, tonneaux…) ; jetons déplaçables avec PV/CA, masquage individuel, tailles multiples ; **PV affichés au-dessus des jetons** (PJ par défaut, monstres/PNJ au choix du MJ, globalement ou jeton par jeton) ; gestion de plusieurs cartes par campagne |
 | 📖 **Bestiaire** | 15 créatures SRD pré-chargées (gobelin → dragon rouge jeune) avec stats, actions et capacités ; création/édition/duplication de monstres personnalisés ; lancement de dés de dégâts ; placement sur carte ou ajout au combat en un clic |
 | ⚔️ **Combat** | Tracker d'initiative : ajout depuis bestiaire, jetons ou PJ ; initiative pour tous (d20 + DEX) triée ; rounds et tours ; PV (±1, ±5, champ libre) ; 13 états (à terre, poisonné…) ; **synchronisation PV ↔ jetons ↔ fiches PJ** |
 | 👥 **Personnages** | Vue d'ensemble des fiches des joueurs, édition MJ, placement sur la carte |
@@ -40,9 +40,16 @@ python3 -m http.server 0
 ## Mode Joueur (`#/player/<campagne>`)
 
 - **Fiche** : 6 caractéristiques avec modificateurs et jets rapides, 18 compétences (maîtrises + bonus de compétence selon le niveau), PV/CA/vitesse, bourse, équipement, traits, notes personnelles
-- **Carte** : vue en lecture seule avec brouillard appliqué, ordre d'initiative visible en combat
+- **Équipement SRD 5.1** : choix d'armure (11 armures) et de bouclier avec **CA calculée automatiquement** (plafond de DEX, armures lourdes) ; **34 armes SRD** ajoutées en un clic avec **bonus d'attaque et dégâts calculés selon les règles** (FOR en mêlée, DEX à distance, finesse = max(FOR, DEX), bonus de maîtrise selon le niveau), exportables vers les attaques rapides
+- **Carte** : vue en lecture seule avec brouillard appliqué, ordre d'initiative visible en combat, **ping 📍** pour signaler un point au groupe, PV visibles au-dessus de son jeton
 - **Dés** : plateau complet + attaques rapides (« Toucher » / « Dégâts ») et tests de compétences
 - **Sorts & Attaques** : gestion complète, suggestions de sorts SRD
+
+## Comptes utilisateurs
+
+- Création de compte (pseudo + mot de passe) depuis la barre du haut, **connexion/déconnexion**
+- Les mots de passe sont **hachés avec SHA-256 et un sel aléatoire** (Web Crypto) — jamais stockés en clair
+- Les campagnes créées sont marquées du nom de leur propriétaire
 
 ## Données
 
@@ -50,6 +57,11 @@ python3 -m http.server 0
 - **Export / import JSON** d'une campagne pour partager ou sauvegarder
 - Aucune donnée ne quitte votre machine
 
+## Assets
+
+Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https://game-icons.net/) sous licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) — voir `assets/icons/LICENSE.md`. Les textures de terrain sont générées procéduralement (aucune image externe requise).
+
 ## Limites connues
 
 - Le multijoueur en temps réel (plusieurs appareils) nécessiterait un backend ; la version actuelle est pensée pour une table partageant un écran ou un navigateur, avec export/import pour le partage hors-ligne.
+- Les comptes sont locaux au navigateur : la sauvegarde « par compte » partage le même `localStorage` sur une machine donnée (les données ne se synchronisent pas entre appareils).

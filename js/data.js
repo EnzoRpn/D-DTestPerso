@@ -233,3 +233,155 @@ const PRESET_SPELLS = [
   { name: "Passage dimensionnel", level: 4, school: "Conjuration", note: "Téléportation 15 m" },
   { name: "Résurrection", level: 5, school: "Nécromancie", note: "Retour à la vie" },
 ];
+
+/* ===== Armures SRD 5.1 (français) ===== */
+const ARMORS = [
+  { id: "rembourree", name: "Armure rembourrée", cat: "Légère", ac: 11, dexMax: null, stealth: true },
+  { id: "cuir", name: "Armure de cuir", cat: "Légère", ac: 11, dexMax: null, stealth: false },
+  { id: "cuir-cloute", name: "Cuir clouté", cat: "Légère", ac: 12, dexMax: null, stealth: false },
+  { id: "peaux", name: "Peaux", cat: "Intermédiaire", ac: 12, dexMax: 2, stealth: false },
+  { id: "chemise-mailles", name: "Chemise de mailles", cat: "Intermédiaire", ac: 13, dexMax: 2, stealth: false },
+  { id: "cuirasses", name: "Cuirasses", cat: "Intermédiaire", ac: 14, dexMax: 2, stealth: false },
+  { id: "demi-plate", name: "Demi-plate", cat: "Intermédiaire", ac: 15, dexMax: 2, stealth: false },
+  { id: "fers", name: "Fers", cat: "Lourde", ac: 14, dexMax: 0, stealth: true },
+  { id: "cotte-mailles", name: "Cotte de mailles", cat: "Lourde", ac: 16, dexMax: 0, stealth: true, strMin: 13 },
+  { id: "harnois", name: "Harnois", cat: "Lourde", ac: 17, dexMax: 0, stealth: true, strMin: 15 },
+  { id: "plates", name: "Plates", cat: "Lourde", ac: 18, dexMax: 0, stealth: true, strMin: 15 },
+  { id: "bouclier", name: "Bouclier", cat: "Bouclier", ac: 2, dexMax: 0, shield: true },
+];
+
+const WEAPON_PROPS = {
+  "finesse": "Utilise FOR ou DEX, au choix",
+  "légère": "Utilisable à deux mains d'attaque, bonus aux jets de Discrétion",
+  "lourde": "Pénalité pour les petites créatures",
+  "deux mains": "Nécessite les deux mains",
+  "polyvalente": "Peut être tenue à deux mains (dé et plus élevé)",
+  "allonge": "Portée 3 m de plus en mêlée",
+  "charger": "Tirer à la main (une seule munition)",
+  "chargement": "Tirer à la main (une seule munition)",
+  "munitions": "Nécessite des munitions",
+  "lancer": "Peut être lancée à distance",
+};
+
+/* ===== Armes SRD 5.1 (français). melee=false -> arme à distance ===== */
+const WEAPONS = [
+  /* Armes courantes de mêlée */
+  { id: "baton", name: "Bâton", cat: "courante", melee: true, damage: "1d6", dmgType: "contondant", props: ["polyvalente (1d8)"] },
+  { id: "batte", name: "Batte", cat: "courante", melee: true, damage: "1d4", dmgType: "contondant", props: [] },
+  { id: "dague", name: "Dague", cat: "courante", melee: true, damage: "1d4", dmgType: "perforant", props: ["finesse", "lancer"] },
+  { id: "gourdin", name: "Gourdin", cat: "courante", melee: true, damage: "1d8", dmgType: "contondant", props: ["deux mains"] },
+  { id: "javeline", name: "Javeline", cat: "courante", melee: true, damage: "1d6", dmgType: "perforant", props: ["lancer"] },
+  { id: "lance", name: "Lance", cat: "courante", melee: true, damage: "1d6", dmgType: "perforant", props: ["lancer"] },
+  { id: "masse-armes", name: "Masse d'armes", cat: "courante", melee: true, damage: "1d6", dmgType: "contondant", props: [] },
+  { id: "marteau-leger", name: "Marteau léger", cat: "courante", melee: true, damage: "1d4", dmgType: "contondant", props: ["lancer"] },
+  { id: "hachette", name: "Hachette", cat: "courante", melee: true, damage: "1d6", dmgType: "tranchant", props: ["lancer", "légère"] },
+  { id: "faucille", name: "Faucille", cat: "courante", melee: true, damage: "1d4", dmgType: "tranchant", props: ["légère"] },
+  /* Armes de guerre de mêlée */
+  { id: "hache-armes", name: "Hache d'armes", cat: "guerre", melee: true, damage: "1d8", dmgType: "tranchant", props: ["polyvalente (1d10)"] },
+  { id: "fleau", name: "Fléau d'armes", cat: "guerre", melee: true, damage: "1d8", dmgType: "contondant", props: [] },
+  { id: "glaive", name: "Glaive", cat: "guerre", melee: true, damage: "1d10", dmgType: "tranchant", props: ["lourde", "allonge", "deux mains"] },
+  { id: "hallebarde", name: "Hallebarde", cat: "guerre", melee: true, damage: "1d10", dmgType: "tranchant", props: ["lourde", "allonge", "deux mains"] },
+  { id: "epee-longue", name: "Épée longue", cat: "guerre", melee: true, damage: "1d8", dmgType: "tranchant", props: ["polyvalente (1d10)"] },
+  { id: "masse-lourde", name: "Masse d'armes lourde", cat: "guerre", melee: true, damage: "2d6", dmgType: "contondant", props: ["lourde", "deux mains"] },
+  { id: "morgenstern", name: "Morgenstern", cat: "guerre", melee: true, damage: "1d8", dmgType: "contondant", props: [] },
+  { id: "pique", name: "Pique", cat: "guerre", melee: true, damage: "1d10", dmgType: "perforant", props: ["lourde", "allonge", "deux mains"] },
+  { id: "rapiere", name: "Rapière", cat: "guerre", melee: true, damage: "1d8", dmgType: "perforant", props: ["finesse"] },
+  { id: "cimeterre", name: "Cimeterre", cat: "guerre", melee: true, damage: "1d6", dmgType: "tranchant", props: ["finesse", "légère"] },
+  { id: "epee-courte", name: "Épée courte", cat: "guerre", melee: true, damage: "1d6", dmgType: "perforant", props: ["finesse", "légère"] },
+  { id: "pic-guerre", name: "Pic de guerre", cat: "guerre", melee: true, damage: "1d8", dmgType: "perforant", props: [] },
+  { id: "marteau-guerre", name: "Marteau de guerre", cat: "guerre", melee: true, damage: "1d8", dmgType: "contondant", props: ["polyvalente (1d10)"] },
+  { id: "fouet", name: "Fouet", cat: "guerre", melee: true, damage: "1d4", dmgType: "tranchant", props: ["finesse", "allonge"] },
+  { id: "epee-deux-mains", name: "Épée à deux mains", cat: "guerre", melee: true, damage: "2d6", dmgType: "tranchant", props: ["lourde", "deux mains"] },
+  { id: "hache-deux-mains", name: "Hache à deux mains", cat: "guerre", melee: true, damage: "1d12", dmgType: "tranchant", props: ["lourde", "deux mains"] },
+  { id: "trident", name: "Trident", cat: "guerre", melee: true, damage: "1d6", dmgType: "perforant", props: ["lancer", "polyvalente (1d8)"] },
+  /* Armes de guerre à distance */
+  { id: "arc-court", name: "Arc court", cat: "guerre", melee: false, damage: "1d6", dmgType: "perforant", props: ["munitions", "deux mains"], range: "24/96 m" },
+  { id: "arc-long", name: "Arc long", cat: "guerre", melee: false, damage: "1d8", dmgType: "perforant", props: ["munitions", "lourde", "deux mains"], range: "45/180 m" },
+  { id: "arbalete-poing", name: "Arbalète de poing", cat: "guerre", melee: false, damage: "1d6", dmgType: "perforant", props: ["munitions", "chargement", "deux mains"], range: "9/36 m" },
+  { id: "arbalete-legere", name: "Arbalète légère", cat: "guerre", melee: false, damage: "1d8", dmgType: "perforant", props: ["munitions", "chargement", "deux mains"], range: "24/96 m" },
+  { id: "arbalete-lourde", name: "Arbalète lourde", cat: "guerre", melee: false, damage: "1d10", dmgType: "perforant", props: ["munitions", "chargement", "lourde", "deux mains"], range: "30/120 m" },
+  { id: "dard", name: "Dard", cat: "guerre", melee: false, damage: "1d4", dmgType: "perforant", props: ["finesse", "lancer"], range: "6/18 m" },
+  { id: "fronde", name: "Fronde", cat: "guerre", melee: false, damage: "1d4", dmgType: "contondant", props: ["munitions"], range: "9/36 m" },
+];
+
+/* ===== Calculs automatiques SRD ===== */
+function profBonusFor(pc) {
+  return 2 + Math.floor(((pc.level || 1) - 1) / 4);
+}
+
+/* Bonus d'attaque et dégâts d'une arme SRD pour un personnage.
+   Mêlée -> FOR ; à distance -> DEX ; finesse -> max(FOR, DEX). */
+function weaponAttack(pc, w) {
+  const ab = pc.abilities || {};
+  const props = w.props || [];
+  const strM = Dice.abilityMod(ab.for);
+  const dexM = Dice.abilityMod(ab.dex);
+  let mod = w.melee === false ? dexM : strM;
+  if (props.includes("finesse")) mod = Math.max(strM, dexM);
+  const bonus = profBonusFor(pc) + mod;
+  const usesMod = w.melee !== false || props.includes("lancer");
+  const damage = usesMod && mod !== 0 ? w.damage + Dice.fmtMod(mod) : w.damage;
+  return { bonus: Dice.fmtMod(bonus), damage };
+}
+
+/* CA d'après l'équipement SRD : base + DEX (plafonnée) + bouclier. */
+function armorAC(pc) {
+  const dexM = Dice.abilityMod((pc.abilities || {}).dex);
+  const armor = pc.armor ? ARMORS.find(a => a.id === pc.armor && !a.shield) : null;
+  const shield = pc.shield ? 2 : 0;
+  if (!armor) return 10 + dexM + shield;
+  if (armor.dexMax === 0) return armor.ac + shield;
+  return armor.ac + Math.min(dexM, armor.dexMax == null ? 99 : armor.dexMax) + shield;
+}
+
+/* ===== Icônes SVG gratuites (game-icons.net, licence CC BY 3.0) =====
+   Clé -> nom de fichier dans assets/icons/ */
+const ASSET_ICONS = {
+  "epees-croisees": "epees-croisees", "epee": "epee", "hache": "hache", "arc": "arc",
+  "bouclier": "bouclier", "casque": "casque", "dragon": "dragon", "gobelin": "gobelin",
+  "orc": "orc", "loup": "loup", "araignee": "araignee", "squelette": "squelette",
+  "troll": "troll", "magicien": "magicien", "sorciere": "sorciere", "ombre": "ombre",
+  "chateau": "chateau", "tour": "tour", "coffre": "coffre", "cle": "cle",
+  "potion": "potion", "sort": "sort", "sortilege": "sortilege", "feu-camp": "feu-camp",
+  "arbre": "arbre", "rocher": "rocher", "tonneau": "tonneau", "colonne": "colonne",
+  "statue": "statue", "herbes": "herbes", "buisson": "buisson", "caisse": "caisse",
+  "de": "de", "table": "table",
+};
+
+/* Décor & obstacles à poser sur la carte (sans PV) */
+const ASSET_PROPS = [
+  { id: "arbre", name: "Arbre", icon: "arbre", size: 1, color: "#2e5c2a" },
+  { id: "buisson", name: "Buisson", icon: "buisson", size: 0.7, color: "#3a6a34" },
+  { id: "herbes", name: "Hautes herbes", icon: "herbes", size: 0.5, color: "#4a7a3a" },
+  { id: "rocher", name: "Rocher", icon: "rocher", size: 1, color: "#6f6a60" },
+  { id: "colonne", name: "Colonne", icon: "colonne", size: 1, color: "#8f8a7c" },
+  { id: "statue", name: "Statue", icon: "statue", size: 1, color: "#7c7c8f" },
+  { id: "coffre", name: "Coffre", icon: "coffre", size: 0.7, color: "#7a5a24" },
+  { id: "tonneau", name: "Tonneau", icon: "tonneau", size: 0.7, color: "#8a5a2c" },
+  { id: "caisse", name: "Caisse", icon: "caisse", size: 0.7, color: "#8a6a3a" },
+  { id: "table", name: "Table", icon: "table", size: 1, color: "#6a4a2a" },
+  { id: "feu-camp", name: "Feu de camp", icon: "feu-camp", size: 0.7, color: "#a05010" },
+  { id: "os", name: "Pile d'os", icon: "squelette", size: 1, color: "#c8c2b0" },
+];
+
+/* Sélecteur d'icône partagé : emojis + icônes SVG locales */
+function iconPickerHTML(id, selected) {
+  const sel = selected || "👤";
+  const emojis = ICONS.map(i => `<option value="${i}" ${i === sel ? "selected" : ""}>${i}</option>`).join("");
+  const assets = Object.entries(ASSET_ICONS).map(([k, v]) =>
+    `<option value="asset:${k}" ${sel === "asset:" + k ? "selected" : ""}>${esc(k.replace(/-/g, " "))}</option>`).join("");
+  return `<select id="${id}">
+    <optgroup label="Émojis">${emojis}</optgroup>
+    <optgroup label="Icônes du jeu">${assets}</optgroup>
+  </select>`;
+}
+
+/* Rendu du contenu d'un jeton : emoji ou image SVG locale */
+function tokenIconHTML(tk) {
+  if (String(tk.icon || "").startsWith("asset:")) {
+    const key = tk.icon.slice(6);
+    const file = ASSET_ICONS[key];
+    if (file) return `<img class="token-img" src="assets/icons/${esc(file)}.svg" alt="${esc(key)}">`;
+  }
+  return `<span>${esc(tk.icon || "👤")}</span>`;
+}

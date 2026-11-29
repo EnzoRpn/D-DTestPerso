@@ -5,6 +5,20 @@ const Store = (() => {
   const KEY = "gs-dnd-sessions";
   let cache = null;
 
+  function migrateSession(s) {
+    if (s.owner === undefined) s.owner = null;
+    if (!Array.isArray(s.pings)) s.pings = [];
+    if (s.showMonsterHp === undefined) s.showMonsterHp = true;
+    if (!Array.isArray(s.tokens)) s.tokens = [];
+    s.tokens.forEach(t => {
+      if (t.showHp === undefined) t.showHp = t.kind === "pc";
+      if (t.prop === undefined) t.prop = false;
+    });
+    if (!Array.isArray(s.maps)) s.maps = [];
+    s.maps.forEach(m => { if (!m.theme) m.theme = "donjon"; });
+    return s;
+  }
+
   function loadAll() {
     if (cache) return cache;
     try {
@@ -14,6 +28,7 @@ const Store = (() => {
     }
     if (!cache.sessions) cache.sessions = [];
     if (!cache.globalDiceLog) cache.globalDiceLog = [];
+    cache.sessions.forEach(migrateSession);
     return cache;
   }
 
@@ -47,6 +62,9 @@ const Store = (() => {
       combatants: [],
       diceLog: [],
       activeMapId: null,
+      pings: [],
+      showMonsterHp: true,
+      owner: localStorage.getItem("gs-current-user") || null,
     };
     const map = createMapObject("Salle du départ", 30, 20);
     s.maps.push(map);
@@ -57,7 +75,7 @@ const Store = (() => {
   }
 
   function createMapObject(name, cols, rows) {
-    return { id: uid("map"), name: name || "Nouvelle carte", cols: cols || 30, rows: rows || 20, terrain: {}, fog: {} };
+    return { id: uid("map"), name: name || "Nouvelle carte", cols: cols || 30, rows: rows || 20, terrain: {}, fog: {}, theme: "donjon" };
   }
 
   function deleteSession(id) {
@@ -92,7 +110,8 @@ const Store = (() => {
       if (!data || typeof data !== "object" || !data.name) throw new Error("Fichier invalide");
       data.id = uid("sess");
       data.createdAt = new Date().toISOString();
-      if (!Array.isArray(data.maps)) data.maps = [];
+      data.owner = null;
+      migrateSession(data);
       loadAll().sessions.push(data);
       save();
       return data;

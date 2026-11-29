@@ -250,3 +250,47 @@ input[type="color"] { padding: 2px; height: 2.2rem; }
   text-align: center; color: var(--text-dim); padding: 1.6rem 1rem;
   border: 1px dashed var(--border-2); border-radius: var(--radius); font-size: .9rem;
 }
+
+/* ===== Jetons : icônes SVG, décor, badge PV ===== */
+.token-img { width: 78%; height: 78%; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.token.prop { border: none; box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: grab; }
+.token.prop .token-hp { display: none; }
+.token-hp-tag {
+  position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%);
+  font-size: .6rem; font-weight: 700; font-family: ui-monospace, monospace;
+  background: #000c; color: #fff; padding: 0 5px; border-radius: 4px;
+  white-space: nowrap; pointer-events: none; border: 1px solid #ffffff33;
+}
+.token .token-hp { bottom: -9px; }
+
+/* ===== Pings ===== */
+.ping {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 0; height: 0; pointer-events: none; z-index: 12;
+  animation: ping-life 10s linear forwards;
+}
+.ping-ring {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 3px solid var(--gold-2);
+  animation: ping-ring 1.5s ease-out infinite;
+}
+.ping-player .ping-ring { border-color: var(--blue); }
+.ping-who {
+  position: absolute; top: -24px; left: 50%; transform: translateX(-50%);
+  font-size: .62rem; font-weight: 700; background: #000b; color: var(--gold-2);
+  padding: 0 5px; border-radius: 4px; white-space: nowrap;
+}
+.ping-player .ping-who { color: #a8cfe8; }
+@keyframes ping-ring {
+  0% { width: 10px; height: 10px; opacity: 1; }
+  100% { width: 46px; height: 46px; opacity: 0; }
+}
+@keyframes ping-life {
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ===== Topbar : compte utilisateur ===== */
+.topbar-auth { display: flex; align-items: center; gap: .4rem; }
+@media (max-width: 900px) { .topbar-auth { display: none; } }

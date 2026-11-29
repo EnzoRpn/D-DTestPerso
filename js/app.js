@@ -9,6 +9,7 @@
     const parts = hash.replace(/^#\//, "").split("/").filter(Boolean);
     const nav = document.getElementById("topnav");
     document.querySelectorAll(".modal-backdrop").forEach(m => m.remove());
+    Auth.renderWidget();
 
     if (parts[0] === "dm" && parts[1]) {
       nav.innerHTML = `<a class="btn small ghost" href="#/">🏠 Accueil</a>`;
@@ -36,8 +37,9 @@
           <h3>Mode Maître du Jeu</h3>
           <ul>
             <li>Éditeur de cartes : murs, eau, portes, brouillard de guerre</li>
+            <li>Thèmes de carte (donjon, plaine, caverne, désert, neige) + décor</li>
             <li>Bestiaire SRD + créatures personnalisées</li>
-            <li>Tracker d'initiative, PV, conditions</li>
+            <li>Tracker d'initiative, PV, conditions, pings</li>
             <li>Notes de session & journal de dés partagé</li>
           </ul>
         </div>
@@ -46,8 +48,9 @@
           <h3>Mode Joueur</h3>
           <ul>
             <li>Fiche de personnage complète (6 caractéristiques, compétences)</li>
+            <li>Armes & armures SRD avec bonus calculés automatiquement</li>
             <li>Lanceur de dés : avantage, désavantage, notation 2d6+3</li>
-            <li>Vue de la carte avec brouillard, ordre du tour en lecture seule</li>
+            <li>Vue de la carte avec brouillard, pings, PV au-dessus des jetons</li>
             <li>Sorts, attaques, équipement, notes personnelles</li>
           </ul>
         </div>
@@ -78,6 +81,7 @@
           <strong>${esc(s.name)}</strong>
           <div class="tiny muted">${s.characters.length} personnage(s) · ${s.maps.length} carte(s) · créée le ${new Date(s.createdAt).toLocaleDateString("fr-FR")}</div>
         </div>
+        ${s.owner ? `<span class="badge blue" title="Campagne créée par ce compte">👤 ${esc(s.owner)}</span>` : ""}
         <a class="btn small" href="#/dm/${s.id}">🎭 Ouvrir en MJ</a>
         <a class="btn small" href="#/player/${s.id}">🛡️ Ouvrir en Joueur</a>
         <button class="small" data-export="1" title="Exporter (.json)">⬇️</button>
@@ -119,5 +123,9 @@
   document.getElementById("brand").addEventListener("click", () => { location.hash = "#/"; });
   window.addEventListener("hashchange", route);
   window.addEventListener("DOMContentLoaded", route);
+  window.addEventListener("auth-changed", () => {
+    Auth.renderWidget();
+    if (!location.hash.startsWith("#/dm/") && !location.hash.startsWith("#/player/")) route();
+  });
   if (document.readyState !== "loading") route();
 })();

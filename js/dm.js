@@ -109,14 +109,27 @@ const DM = (() => {
               <button class="small danger" id="btn-del-map" title="Supprimer">🗑️</button>
             </div>
           </div>
+          <div class="row-between" style="margin-bottom:.6rem">
+            <div class="row">
+              <span class="muted tiny">Thème :</span>
+              <select id="map-theme" style="width:auto">
+                ${Object.entries(MapView.THEMES).map(([k, t]) => `<option value="${k}" ${m.theme === k ? "selected" : ""}>${t.name}</option>`).join("")}
+              </select>
+            </div>
+            <label class="row tiny muted" style="cursor:pointer">
+              <input type="checkbox" id="map-monster-hp" ${session.showMonsterHp ? "checked" : ""}>
+              PV des monstres/PNJ visibles au-dessus des jetons
+            </label>
+          </div>
           <div class="row" id="toolbar" style="margin-bottom:.6rem"></div>
           <div class="row" id="token-toolbar" style="margin-bottom:.6rem"></div>
           <div class="map-wrap" id="map-wrap">
             <canvas id="map-canvas"></canvas>
             <div id="tokens-layer" style="position:absolute;inset:0;pointer-events:none"></div>
             <canvas id="fog-canvas" style="position:absolute;inset:0;pointer-events:none;opacity:.5;z-index:10"></canvas>
+            <div id="pings-layer" style="position:absolute;inset:0;pointer-events:none;z-index:12"></div>
           </div>
-          <div class="muted tiny mt">Peignez le terrain au clic-glisser. Outil 🖐️ Select : déplacez les jetons. Le brouillard apparaît en voile côté MJ et masque tout côté joueur.</div>
+          <div class="muted tiny mt">Peignez le terrain au clic-glisser. Outil 🖐️ Select : déplacez les jetons. Outil 📍 Ping : signalez un point (visible par tous). Le brouillard apparaît en voile côté MJ et masque tout côté joueur.</div>
         </div>
         <div class="panel" id="inspector"></div>
       </div>
@@ -131,7 +144,15 @@ const DM = (() => {
     els.canvas = content.querySelector("#map-canvas");
     els.fogCanvas = content.querySelector("#fog-canvas");
     els.tokensLayer = content.querySelector("#tokens-layer");
+    els.pingsLayer = content.querySelector("#pings-layer");
     els.inspector = content.querySelector("#inspector");
+
+    content.querySelector("#map-theme").addEventListener("change", e => {
+      m.theme = e.target.value; commit(); redraw();
+    });
+    content.querySelector("#map-monster-hp").addEventListener("change", e => {
+      session.showMonsterHp = e.target.checked; commit(); redraw();
+    });
 
     redraw();
     bindCanvasEvents();
@@ -214,7 +235,7 @@ const DM = (() => {
   function renderToolbar() {
     const tb = container.querySelector("#toolbar");
     const tools = [
-      ["select", "🖐️ Select"], ["wall", "🧱 Mur"], ["floor", "⬜ Sol"], ["water", "🌊 Eau"],
+      ["select", "🖐️ Select"], ["ping", "📍 Ping"], ["wall", "🧱 Mur"], ["floor", "⬜ Sol"], ["water", "🌊 Eau"],
       ["difficult", "🌿 Difficile"], ["door", "🚪 Porte"], ["pit", "🕳️ Fosse"], ["lava", "🌋 Lave"],
       ["erase", "🧹 Effacer"], ["fog", "🌫️ Brouillard"], ["unfog", "💡 Révéler"],
     ];
@@ -236,6 +257,7 @@ const DM = (() => {
     tb.innerHTML = `
       <span class="muted tiny">Jetons :</span>
       <button class="small" id="btn-place-custom">➕ Jeton personnalisé</button>
+      <button class="small" id="btn-place-prop">🌳 Décor &amp; obstacles</button>
       <select id="quick-pc" style="width:auto">
         <option value="">— Placer un personnage —</option>
         ${session.characters.map(pc => `<option value="${pc.id}">${esc(pc.name)}</option>`).join("")}
@@ -243,6 +265,7 @@ const DM = (() => {
       <span class="muted tiny" id="pending-label"></span>
     `;
     tb.querySelector("#btn-place-custom").addEventListener("click", openCustomTokenModal);
+    tb.querySelector("#btn-place-prop").addEventListener("click", openPropsModal);
     tb.querySelector("#quick-pc").addEventListener("change", e => {
       const pc = session.characters.find(c => c.id === e.target.value);
       if (!pc) return;
@@ -255,9 +278,35 @@ const DM = (() => {
   function pcToPending(pc) {
     return {
       kind: "pc", name: pc.name, hp: pc.hpCurrent != null ? pc.hpCurrent : pc.hpMax,
-      maxHp: pc.hpMax, ac: pc.ac, icon: pc.icon || "🧝", color: "#2f6f8f",
-      size: 1, characterId: pc.id,
+      maxHp: pc.hpMax, ac: armorAC(pc) || pc.ac, icon: pc.icon || "🧝", color: "#2f6f8f",
+      size: 1, characterId: pc.id, showHp: true, prop: false,
     };
+  }
+
+  function openPropsModal() {
+    openModal("Décor & obstacles", `
+      <div class="muted tiny" style="margin-bottom:.6rem">Éléments de décor sans PV (arbres, rochers, mobilier…). Cliquez-en un puis placez-le sur la carte.</div>
+      <div class="grid-3">
+        ${ASSET_PROPS.map(p => `
+          <button class="card clickable" data-prop="${p.id}" style="display:flex;align-items:center;gap:.5rem;text-align:left">
+            <span style="width:28px;height:28px;border-radius:50%;background:${p.color};display:inline-flex;align-items:center;justify-content:center;flex:none">
+              <img src="assets/icons/${esc(ASSET_ICONS[p.icon])}.svg" alt="" style="width:20px;height:20px">
+            </span>
+            <span>${esc(p.name)}</span>
+          </button>`).join("")}
+      </div>
+    `, (modal) => {
+      modal.querySelectorAll("[data-prop]").forEach(b => b.addEventListener("click", () => {
+        const p = ASSET_PROPS.find(x => x.id === b.dataset.prop);
+        if (!p) return;
+        setPending({
+          kind: "npc", prop: true, showHp: false, name: p.name,
+          hp: 0, maxHp: 0, ac: 0, icon: "asset:" + p.icon, color: p.color,
+          size: p.size,
+        });
+        modal.closest(".modal-backdrop").remove();
+      }));
+    });
   }
 
   function setPending(p) {
@@ -277,13 +326,16 @@ const DM = (() => {
         <div class="field"><label>Nom</label><input id="ct-name" value="PNJ"></div>
         <div class="field"><label>PV max</label><input id="ct-hp" type="number" value="10" min="1"></div>
         <div class="field"><label>CA</label><input id="ct-ac" type="number" value="10" min="0"></div>
-        <div class="field"><label>Icône</label><select id="ct-icon">${ICONS.map(i => `<option>${i}</option>`).join("")}</select></div>
+        <div class="field"><label>Icône</label>${iconPickerHTML("ct-icon", "👤")}</div>
         <div class="field"><label>Couleur</label><input id="ct-color" type="color" value="#8a5a2c"></div>
         <div class="field"><label>Taille</label><select id="ct-size">
           <option value="0.5">Petit (½)</option><option value="1" selected>Moyen</option>
           <option value="2">Grand (2)</option><option value="3">Très grand (3)</option>
         </select></div>
-      </div>`, (modal) => {
+      </div>
+      <label class="row tiny muted mt" style="cursor:pointer">
+        <input type="checkbox" id="ct-showhp"> Afficher les PV au-dessus du jeton
+      </label>`, (modal) => {
       const ok = document.createElement("button");
       ok.className = "primary"; ok.textContent = "Placer";
       ok.addEventListener("click", () => {
@@ -296,6 +348,8 @@ const DM = (() => {
           icon: modal.querySelector("#ct-icon").value,
           color: modal.querySelector("#ct-color").value,
           size: +modal.querySelector("#ct-size").value || 1,
+          showHp: modal.querySelector("#ct-showhp").checked,
+          prop: false,
         };
         modal.closest(".modal-backdrop").remove();
         updatePendingLabel();
@@ -312,7 +366,9 @@ const DM = (() => {
     MapView.drawFogLayer(els.fogCanvas, m);
     MapView.renderTokens(els.tokensLayer, m, session.tokens, {
       selectedId: st.selectedTokenId, respectFog: false, hideInvisible: false,
+      showMonsterHp: session.showMonsterHp,
     });
+    MapView.renderPings(els.pingsLayer, session, m);
     bindTokenEvents();
   }
   function redrawFog() { MapView.drawFogLayer(els.fogCanvas, map()); }
@@ -333,6 +389,11 @@ const DM = (() => {
       if (cell.x < 0 || cell.y < 0 || cell.x >= m.cols || cell.y >= m.rows) return;
 
       if (st.pending) { placePending(cell); return; }
+      if (st.tool === "ping") {
+        MapView.addPing(session, m, cell.x, cell.y, "MJ");
+        MapView.renderPings(els.pingsLayer, session, m);
+        return;
+      }
       if (st.tool === "select") return;
       st.painting = true;
       paintCell(cell);
@@ -367,6 +428,8 @@ const DM = (() => {
       name: p.name, kind: p.kind, hp: p.hp, maxHp: p.maxHp, ac: p.ac,
       icon: p.icon, color: p.color, size: p.size, hidden: false,
       monsterId: p.monsterId || null, characterId: p.characterId || null, conditions: [],
+      showHp: p.showHp !== undefined ? p.showHp : p.kind === "pc",
+      prop: p.prop || false,
     };
     session.tokens.push(tok);
     st.selectedTokenId = tok.id;
@@ -412,7 +475,7 @@ const DM = (() => {
       return;
     }
     box.innerHTML = `
-      <h3>${esc(tk.icon)} ${esc(tk.name)}</h3>
+      <h3>${tokenIconHTML(tk)} ${esc(tk.name)}</h3>
       <div class="stack">
         <div class="row-between">
           <span class="badge ${tk.hp <= tk.maxHp * .3 ? "red" : "green"}">${tk.hp}/${tk.maxHp} PV</span>
@@ -428,9 +491,15 @@ const DM = (() => {
           <button class="small" id="insp-hide">${tk.hidden ? "👁️ Rendre visible" : "🙈 Masquer"}</button>
           <button class="small" id="insp-combat">⚔️ Ajouter au combat</button>
         </div>
+        <div class="row">
+          <label class="row tiny muted" style="cursor:pointer">
+            <input type="checkbox" id="insp-showhp" ${MapView.shouldShowHp(tk, { showMonsterHp: session.showMonsterHp }) ? "checked" : ""}>
+            PV au-dessus du jeton
+          </label>
+        </div>
         <div class="grid-2">
           <div class="field"><label>Nom</label><input id="insp-name" value="${esc(tk.name)}"></div>
-          <div class="field"><label>Icône</label><select id="insp-icon">${ICONS.map(i => `<option ${i === tk.icon ? "selected" : ""}>${i}</option>`).join("")}</select></div>
+          <div class="field"><label>Icône</label>${iconPickerHTML("insp-icon", tk.icon)}</div>
         </div>
         <div class="row">
           <button class="small danger" id="insp-delete">🗑️ Supprimer le jeton</button>
@@ -452,6 +521,9 @@ const DM = (() => {
     });
     box.querySelector("#insp-hide").addEventListener("click", () => {
       tk.hidden = !tk.hidden; commit(); redraw(); renderInspector();
+    });
+    box.querySelector("#insp-showhp").addEventListener("change", e => {
+      tk.showHp = e.target.checked; commit(); redraw();
     });
     box.querySelector("#insp-combat").addEventListener("click", () => {
       addTokenToCombat(tk);
@@ -578,6 +650,7 @@ const DM = (() => {
         kind: "monster", monsterId: mon.id, name: mon.name,
         hp: mon.hp, maxHp: mon.hp, ac: mon.ac, icon: mon.icon, color: mon.color,
         size: mon.size === "G" ? 2 : mon.size === "P" ? 0.7 : 1,
+        showHp: false, prop: false,
       };
       tab = "map"; render();
       updatePendingLabel();
@@ -608,7 +681,7 @@ const DM = (() => {
         <div class="field"><label>PV</label><input id="mm-hp" type="number" value="${base.hp}"></div>
         <div class="field"><label>Dés de vie</label><input id="mm-hitdice" value="${esc(base.hitDice)}"></div>
         <div class="field"><label>CA</label><input id="mm-ac" type="number" value="${base.ac}"></div>
-        <div class="field"><label>Icône</label><select id="mm-icon">${ICONS.map(i => `<option ${i === base.icon ? "selected" : ""}>${i}</option>`).join("")}</select></div>
+        <div class="field"><label>Icône</label>${iconPickerHTML("mm-icon", base.icon)}</div>
       </div>
       <div class="grid-6 mt">
         ${ABILITIES.map(a => `<div class="field"><label>${a.short}</label><input type="number" id="mm-ab-${a.key}" value="${base.abilities[a.key]}"></div>`).join("")}

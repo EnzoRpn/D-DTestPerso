@@ -6,6 +6,7 @@ const Player = (() => {
   let container = null;
   let tab = "sheet";
   let charId = null;
+  let pingMode = false;
 
   function createCharacter() {
     return {
@@ -16,6 +17,8 @@ const Player = (() => {
       abilities: { for: 10, dex: 10, con: 10, int: 10, sag: 10, cha: 10 },
       hpMax: 10, hpCurrent: 10, hpTemp: 0, ac: 10, speed: "9 m", initMisc: 0,
       skills: {},
+      weapons: [],
+      armor: null, shield: false,
       attacks: [{ name: "Attaque", bonus: "+2", damage: "1d8" }],
       equipment: "", features: "",
       spells: [],
@@ -87,7 +90,7 @@ const Player = (() => {
           <div class="tiny muted">${esc(pc.race || "?")} ${esc(pc.className || "?")} niv. ${pc.level || 1}</div>
         </div>
         <span class="badge green">${pc.hpCurrent != null ? pc.hpCurrent : pc.hpMax}/${pc.hpMax} PV</span>
-        <span class="badge gold">CA ${pc.ac}</span>`;
+        <span class="badge gold">CA ${(pc.armor || pc.shield) ? armorAC(pc) : pc.ac}</span>`;
       item.addEventListener("click", () => { charId = pc.id; render(); });
       opts.appendChild(item);
     });
@@ -108,6 +111,7 @@ const Player = (() => {
       ["dice", "🎲 Dés"],
       ["spells", "✨ Sorts & Attaques"],
     ];
+    const caShown = (pc.armor || pc.shield) ? armorAC(pc) : pc.ac;
     container.innerHTML = `
       <div class="row-between" style="margin-bottom:.8rem">
         <div class="row">
@@ -116,7 +120,7 @@ const Player = (() => {
         </div>
         <div class="row">
           <span class="badge ${pc.hpCurrent <= pc.hpMax * .3 ? "red" : "green"}">❤️ ${pc.hpCurrent}/${pc.hpMax} PV</span>
-          <span class="badge gold">🛡️ CA ${pc.ac}</span>
+          <span class="badge gold" title="${pc.armor || pc.shield ? "CA calculée selon l'équipement SRD" : "CA manuelle (équipez une armure SRD dans la fiche)"}">🛡️ CA ${caShown}</span>
           <span class="badge">⚡ Initiative ${Dice.fmtMod(Dice.abilityMod(pc.abilities.dex) + (+pc.initMisc || 0))}</span>
         </div>
       </div>
@@ -171,7 +175,30 @@ const Player = (() => {
         <div class="panel">
           <h3>Compétences</h3>
           <div id="skills-list"></div>
-          <h3 class="mt">Équipement</h3>
+          <h3 class="mt">Équipement (SRD 5.1)</h3>
+          <div class="row">
+            <div class="field" style="flex:1;min-width:180px"><label>Armure</label>
+              <select id="eq-armor">
+                <option value="">Pas d'armure</option>
+                ${ARMORS.filter(a => !a.shield).map(a => `<option value="${a.id}" ${pc.armor === a.id ? "selected" : ""}>${esc(a.name)} — CA ${a.ac}${a.dexMax === 0 ? "" : a.dexMax == null ? " + DEX" : " + DEX (max " + a.dexMax + ")"}</option>`).join("")}
+              </select>
+            </div>
+            <label class="row tiny muted" style="cursor:pointer;margin-top:1.1rem">
+              <input type="checkbox" id="eq-shield" ${pc.shield ? "checked" : ""}> Bouclier (+2 CA)
+            </label>
+            <div class="card" style="text-align:center;align-self:center">
+              <div class="tiny muted">CA calculée</div>
+              <strong style="font-size:1.2rem" id="eq-ca">${armorAC(pc)}</strong>
+            </div>
+          </div>
+          <div class="row mt">
+            <select id="eq-weapon" style="flex:1">
+              ${WEAPONS.map(w => `<option value="${w.id}">${esc(w.name)} — ${w.damage} ${esc(w.dmgType)}${w.range ? " (" + w.range + ")" : ""}</option>`).join("")}
+            </select>
+            <button class="small primary" id="eq-add-weapon">+ Ajouter l'arme</button>
+          </div>
+          <div id="eq-weapon-list" class="mt"></div>
+          <h3 class="mt">Équipement (texte libre)</h3>
           <div class="muted" style="white-space:pre-wrap">${esc(pc.equipment || "—")}</div>
           <h3 class="mt">Traits & capacités</h3>
           <div class="muted" style="white-space:pre-wrap">${esc(pc.features || "—")}</div>
@@ -227,6 +254,57 @@ const Player = (() => {
     content.querySelector("#pc-edit").addEventListener("click", () => {
       openSheetEditor(pc, () => { Store.save(); renderMain(); });
     });
+
+    const syncAc = () => {
+      pc.ac = armorAC(pc);
+      session.combatants.filter(c => c.characterId === pc.id).forEach(c => { c.ac = pc.ac; });
+      session.tokens.filter(t => t.characterId === pc.id).forEach(t => { t.ac = pc.ac; });
+    };
+    content.querySelector("#eq-armor").addEventListener("change", e => {
+      pc.armor = e.target.value || null; syncAc(); Store.save(); renderMain();
+    });
+    content.querySelector("#eq-shield").addEventListener("change", e => {
+      pc.shield = e.target.checked; syncAc(); Store.save(); renderMain();
+    });
+    content.querySelector("#eq-add-weapon").addEventListener("click", () => {
+      const w = WEAPONS.find(x => x.id === content.querySelector("#eq-weapon").value);
+      if (!w) return;
+      pc.weapons = pc.weapons || [];
+      if (pc.weapons.includes(w.id)) { toast("Arme déjà possédée", "error"); return; }
+      pc.weapons.push(w.id);
+      Store.save(); renderMain();
+    });
+
+    const wlist = content.querySelector("#eq-weapon-list");
+    (pc.weapons || []).forEach(wid => {
+      const w = WEAPONS.find(x => x.id === wid);
+      if (!w) return;
+      const calc = weaponAttack(pc, w);
+      const row = document.createElement("div");
+      row.className = "list-item";
+      row.innerHTML = `
+        <div class="grow">
+          <strong>${esc(w.name)}</strong>
+          <span class="badge gold">${calc.bonus} pour toucher</span>
+          <span class="badge">${calc.damage} ${esc(w.dmgType)}</span>
+          ${w.range ? `<span class="badge">Portée ${esc(w.range)}</span>` : ""}
+          <div class="tiny muted">${(w.props || []).map(pr => esc(pr)).join(" · ") || "Pas de propriété particulière"}</div>
+        </div>
+        <button class="small" data-to-atk="1" title="Ajouter aux attaques rapides">🎯 → Attaques</button>
+        <button class="small ghost icon danger" data-wdel="1" title="Retirer">✕</button>
+      `;
+      row.querySelector("[data-to-atk]").addEventListener("click", () => {
+        pc.attacks = pc.attacks || [];
+        const atk = { name: w.name, bonus: calc.bonus, damage: calc.damage, dmgType: w.dmgType };
+        if (!pc.attacks.some(a => a.name === atk.name)) pc.attacks.push(atk);
+        Store.save(); toast(`« ${w.name} » ajoutée aux attaques rapides`);
+      });
+      row.querySelector("[data-wdel]").addEventListener("click", () => {
+        pc.weapons = pc.weapons.filter(x => x !== wid); Store.save(); renderMain();
+      });
+      wlist.appendChild(row);
+    });
+    if (!(pc.weapons || []).length) wlist.innerHTML = `<div class="tiny muted">Aucune arme ajoutée. Choisissez-en une ci-dessus : bonus d'attaque et dégâts sont calculés selon les règles (FOR / DEX, finesse, maîtrise).</div>`;
   }
 
   function profBonus(pc) {
@@ -251,26 +329,48 @@ const Player = (() => {
             <button class="small" id="pl-recenter">Recentrer</button>
           </div>
         </div>
+        <div class="row" style="margin-bottom:.5rem">
+          <button class="small" id="pl-ping-toggle">📍 Signaler un point (ping)</button>
+          <span class="muted tiny" id="pl-ping-hint">${pingMode ? "Cliquez sur la carte pour placer un ping…" : ""}</span>
+        </div>
         <div class="map-wrap" id="pl-map-wrap">
           <canvas id="pl-map-canvas"></canvas>
           <div id="pl-tokens-layer" style="position:absolute;inset:0;pointer-events:none"></div>
           <canvas id="pl-fog-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:10"></canvas>
+          <div id="pl-pings-layer" style="position:absolute;inset:0;pointer-events:none;z-index:12"></div>
         </div>
-        <div class="muted tiny mt">Vue joueur : le brouillard masque les zones que le MJ n'a pas encore révélées.</div>
+        <div class="muted tiny mt">Vue joueur : le brouillard masque les zones que le MJ n'a pas encore révélées. Les PV s'affichent au-dessus de votre jeton.</div>
         ${session.combat.active ? renderCombatOverview() : ""}
       </div>
     `;
     const canvas = content.querySelector("#pl-map-canvas");
     const fogCanvas = content.querySelector("#pl-fog-canvas");
     const layer = content.querySelector("#pl-tokens-layer");
+    const pingsLayer = content.querySelector("#pl-pings-layer");
     MapView.drawTerrain(canvas, m);
     MapView.drawFogLayer(fogCanvas, m);
     MapView.renderTokens(layer, m, session.tokens, {
       respectFog: true, hideInvisible: true,
+      showMonsterHp: session.showMonsterHp,
       selectedId: session.tokens.find(t => t.characterId === pc.id)?.id,
     });
+    MapView.renderPings(pingsLayer, session, m);
     content.querySelector("#pl-recenter").addEventListener("click", () => {
       content.querySelector("#pl-map-wrap").scrollIntoView({ block: "center" });
+    });
+    content.querySelector("#pl-ping-toggle").addEventListener("click", () => {
+      pingMode = !pingMode;
+      content.querySelector("#pl-ping-hint").textContent = pingMode ? "Cliquez sur la carte pour placer un ping…" : "";
+      content.querySelector("#pl-ping-toggle").classList.toggle("tool-btn", true);
+      content.querySelector("#pl-ping-toggle").classList.toggle("active", pingMode);
+    });
+    canvas.addEventListener("click", ev => {
+      if (!pingMode) return;
+      const cell = MapView.pixelToCell(ev, canvas.getBoundingClientRect());
+      if (cell.x < 0 || cell.y < 0 || cell.x >= m.cols || cell.y >= m.rows) return;
+      MapView.addPing(session, m, cell.x, cell.y, pc.name);
+      MapView.renderPings(pingsLayer, session, m);
+      toast(`Ping placé en (${cell.x}, ${cell.y})`);
     });
   }
 
