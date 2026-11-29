@@ -7,10 +7,23 @@ Application web (100 % statique, sans dépendance ni installation) pour créer e
 Aucune compilation : servez simplement le dossier.
 
 ```bash
-cd dnd-session-manager
-python3 -m http.server 8080
-# puis ouvrir http://localhost:8080
+cd D-DTestPerso
+python3 -m http.server 4242
+# puis ouvrir http://localhost:4242
 ```
+
+Si le port 4242 est déjà occupé, deux options :
+
+```bash
+# Choisir un autre port libre, par exemple :
+python3 -m http.server 4243
+
+# Ou laisser Python choisir automatiquement un port libre :
+python3 -m http.server 0
+# → le port choisi s'affiche, ex : Serving HTTP on 0.0.0.0 port 41237
+```
+
+> Sous Windows, `py -m http.server 4242` fonctionne aussi.
 
 (Ouvrir directement `index.html` dans un navigateur fonctionne aussi.)
 
