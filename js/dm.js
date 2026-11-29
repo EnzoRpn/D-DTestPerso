@@ -1,0 +1,987 @@
+/* ===== dm.js — écran Maître du Jeu ===== */
+"use strict";
+
+const DM = (() => {
+  let session = null;
+  let tab = "map";
+  let container = null;
+
+  const st = {
+    tool: "select",
+    selectedTokenId: null,
+    pending: null,
+    painting: false,
+    bestiaryFilter: "",
+    selectedMonsterId: null,
+  };
+
+  let els = {};
+
+  function map() {
+    return session.maps.find(m => m.id === session.activeMapId) || session.maps[0];
+  }
+  function mapTokens() {
+    const m = map();
+    return m ? session.tokens.filter(t => t.mapId === m.id) : [];
+  }
+  function findMonster(id) {
+    return PRESET_MONSTERS.find(m => m.id === id) || session.bestiary.find(m => m.id === id) || null;
+  }
+
+  function commit() { Store.save(); }
+
+  function mount(c, sessionId, tabName) {
+    container = c;
+    session = Store.getSession(sessionId);
+    if (!session) { location.hash = "#/"; return; }
+    tab = tabName || "map";
+    render();
+  }
+
+  function render() {
+    const tabs = [
+      ["map", "🗺️ Cartes"],
+      ["bestiary", "📖 Bestiaire"],
+      ["combat", "⚔️ Combat"],
+      ["players", "👥 Personnages"],
+      ["dice", "🎲 Dés & Notes"],
+    ];
+    container.innerHTML = `
+      <div class="row-between" style="margin-bottom:.8rem">
+        <div class="row">
+          <h1 style="margin:0">🎭 ${esc(session.name)}</h1>
+          <button class="small ghost" id="btn-rename-session">✏️ Renommer</button>
+        </div>
+        <div class="row">
+          <button class="small" id="btn-export">⬇️ Exporter</button>
+        </div>
+      </div>
+      <div class="sheet-tabs" id="dm-tabs">
+        ${tabs.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "active" : ""}">${label}</button>`).join("")}
+      </div>
+      <div id="dm-content"></div>
+    `;
+    container.querySelector("#btn-rename-session").addEventListener("click", () => {
+      openModal("Renommer la campagne", `<div class="field"><label>Nom</label><input id="mi-name" value="${esc(session.name)}"></div>`, (m) => {
+        const actions = m.querySelector(".modal-actions");
+        const ok = document.createElement("button");
+        ok.className = "primary"; ok.textContent = "Enregistrer";
+        ok.addEventListener("click", () => {
+          session.name = m.querySelector("#mi-name").value.trim() || session.name;
+          commit(); m.closest(".modal-backdrop").remove(); render();
+        });
+        actions.prepend(ok);
+      });
+    });
+    container.querySelector("#btn-export").addEventListener("click", () => Store.exportSession(session.id));
+    container.querySelectorAll("#dm-tabs button").forEach(b =>
+      b.addEventListener("click", () => { tab = b.dataset.tab; render(); })
+    );
+
+    const content = container.querySelector("#dm-content");
+    if (tab === "map") renderMapTab(content);
+    else if (tab === "bestiary") renderBestiaryTab(content);
+    else if (tab === "combat") renderCombatTab(content);
+    else if (tab === "players") renderPlayersTab(content);
+    else if (tab === "dice") renderDiceTab(content);
+    renderTopbarSession();
+  }
+
+  function renderTopbarSession() {
+    const el = document.getElementById("topbar-session");
+    if (el) el.innerHTML = `MJ — <strong>${esc(session.name)}</strong>`;
+  }
+
+  function renderMapTab(content) {
+    const m = map();
+    content.innerHTML = `
+      <div class="layout-3col">
+        <div class="panel">
+          <div class="panel-title"><h3>Cartes</h3><button class="small primary" id="btn-new-map">+ Nouvelle</button></div>
+          <div id="maps-list"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">
+            <h3 id="map-name">${esc(m ? m.name : "")}</h3>
+            <div class="row">
+              <button class="small" id="btn-rename-map" title="Renommer">✏️</button>
+              <button class="small" id="btn-resize-map" title="Redimensionner">📐</button>
+              <button class="small danger" id="btn-del-map" title="Supprimer">🗑️</button>
+            </div>
+          </div>
+          <div class="row" id="toolbar" style="margin-bottom:.6rem"></div>
+          <div class="row" id="token-toolbar" style="margin-bottom:.6rem"></div>
+          <div class="map-wrap" id="map-wrap">
+            <canvas id="map-canvas"></canvas>
+            <div id="tokens-layer" style="position:absolute;inset:0"></div>
+            <canvas id="fog-canvas" style="position:absolute;inset:0;pointer-events:none;opacity:.5;z-index:10"></canvas>
+          </div>
+          <div class="muted tiny mt">Peignez le terrain au clic-glisser. Outil 🖐️ Select : déplacez les jetons. Le brouillard apparaît en voile côté MJ et masque tout côté joueur.</div>
+        </div>
+        <div class="panel" id="inspector"></div>
+      </div>
+    `;
+
+    if (!m) return;
+
+    renderMapsList();
+    renderToolbar();
+    renderTokenToolbar();
+
+    els.canvas = content.querySelector("#map-canvas");
+    els.fogCanvas = content.querySelector("#fog-canvas");
+    els.tokensLayer = content.querySelector("#tokens-layer");
+    els.inspector = content.querySelector("#inspector");
+
+    redraw();
+    bindCanvasEvents();
+    renderInspector();
+  }
+
+  function renderMapsList() {
+    const list = container.querySelector("#maps-list");
+    list.innerHTML = session.maps.length ? "" : `<div class="empty">Aucune carte</div>`;
+    session.maps.forEach(mp => {
+      const item = document.createElement("div");
+      item.className = "list-item" + (mp.id === session.activeMapId ? " selected" : "");
+      item.innerHTML = `<div class="grow ellip">${esc(mp.name)}</div><span class="badge">${mp.cols}×${mp.rows}</span>`;
+      item.addEventListener("click", () => {
+        session.activeMapId = mp.id; st.selectedTokenId = null; commit(); render();
+      });
+      list.appendChild(item);
+    });
+    container.querySelector("#btn-new-map").addEventListener("click", () => {
+      openModal("Nouvelle carte", `
+        <div class="grid-3">
+          <div class="field"><label>Nom</label><input id="nm-name" value="Donjon niveau 2"></div>
+          <div class="field"><label>Colonnes</label><input id="nm-cols" type="number" value="30" min="10" max="80"></div>
+          <div class="field"><label>Lignes</label><input id="nm-rows" type="number" value="20" min="10" max="60"></div>
+        </div>`, (modal) => {
+        const ok = document.createElement("button");
+        ok.className = "primary"; ok.textContent = "Créer";
+        ok.addEventListener("click", () => {
+          const newMap = Store.createMapObject(
+            modal.querySelector("#nm-name").value,
+            Math.min(80, Math.max(10, +modal.querySelector("#nm-cols").value || 30)),
+            Math.min(60, Math.max(10, +modal.querySelector("#nm-rows").value || 20))
+          );
+          session.maps.push(newMap);
+          session.activeMapId = newMap.id;
+          commit(); modal.closest(".modal-backdrop").remove(); render();
+        });
+        modal.querySelector(".modal-actions").prepend(ok);
+      });
+    });
+    container.querySelector("#btn-rename-map").addEventListener("click", () => {
+      const m = map();
+      openModal("Renommer la carte", `<div class="field"><label>Nom</label><input id="rm-name" value="${esc(m.name)}"></div>`, (modal) => {
+        const ok = document.createElement("button");
+        ok.className = "primary"; ok.textContent = "OK";
+        ok.addEventListener("click", () => {
+          m.name = modal.querySelector("#rm-name").value.trim() || m.name;
+          commit(); modal.closest(".modal-backdrop").remove(); render();
+        });
+        modal.querySelector(".modal-actions").prepend(ok);
+      });
+    });
+    container.querySelector("#btn-resize-map").addEventListener("click", () => {
+      const m = map();
+      openModal("Redimensionner", `
+        <div class="grid-2">
+          <div class="field"><label>Colonnes</label><input id="rz-cols" type="number" value="${m.cols}" min="10" max="80"></div>
+          <div class="field"><label>Lignes</label><input id="rz-rows" type="number" value="${m.rows}" min="10" max="60"></div>
+        </div>`, (modal) => {
+        const ok = document.createElement("button");
+        ok.className = "primary"; ok.textContent = "Appliquer";
+        ok.addEventListener("click", () => {
+          m.cols = Math.min(80, Math.max(10, +modal.querySelector("#rz-cols").value || m.cols));
+          m.rows = Math.min(60, Math.max(10, +modal.querySelector("#rz-rows").value || m.rows));
+          commit(); modal.closest(".modal-backdrop").remove(); render();
+        });
+        modal.querySelector(".modal-actions").prepend(ok);
+      });
+    });
+    container.querySelector("#btn-del-map").addEventListener("click", () => {
+      if (session.maps.length <= 1) { toast("Gardez au moins une carte", "error"); return; }
+      const m = map();
+      session.tokens = session.tokens.filter(t => t.mapId !== m.id);
+      session.maps = session.maps.filter(x => x.id !== m.id);
+      session.activeMapId = session.maps[0].id;
+      commit(); render();
+    });
+  }
+
+  function renderToolbar() {
+    const tb = container.querySelector("#toolbar");
+    const tools = [
+      ["select", "🖐️ Select"], ["wall", "🧱 Mur"], ["floor", "⬜ Sol"], ["water", "🌊 Eau"],
+      ["difficult", "🌿 Difficile"], ["door", "🚪 Porte"], ["pit", "🕳️ Fosse"], ["lava", "🌋 Lave"],
+      ["erase", "🧹 Effacer"], ["fog", "🌫️ Brouillard"], ["unfog", "💡 Révéler"],
+    ];
+    tb.innerHTML = tools.map(([id, label]) =>
+      `<button class="small tool-btn ${st.tool === id ? "active" : ""}" data-tool="${id}">${label}</button>`).join("") +
+      `<button class="small" id="btn-clear-fog" title="Supprimer tout le brouillard">👁️ Tout révéler</button>`;
+    tb.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => {
+      st.tool = b.dataset.tool;
+      tb.querySelectorAll("[data-tool]").forEach(x => x.classList.toggle("active", x.dataset.tool === st.tool));
+      if (els.canvas) els.canvas.style.cursor = st.tool === "select" ? "default" : "crosshair";
+    }));
+    container.querySelector("#btn-clear-fog").addEventListener("click", () => {
+      map().fog = {}; commit(); redrawFog();
+    });
+  }
+
+  function renderTokenToolbar() {
+    const tb = container.querySelector("#token-toolbar");
+    tb.innerHTML = `
+      <span class="muted tiny">Jetons :</span>
+      <button class="small" id="btn-place-custom">➕ Jeton personnalisé</button>
+      <select id="quick-pc" style="width:auto">
+        <option value="">— Placer un personnage —</option>
+        ${session.characters.map(pc => `<option value="${pc.id}">${esc(pc.name)}</option>`).join("")}
+      </select>
+      <span class="muted tiny" id="pending-label"></span>
+    `;
+    tb.querySelector("#btn-place-custom").addEventListener("click", openCustomTokenModal);
+    tb.querySelector("#quick-pc").addEventListener("change", e => {
+      const pc = session.characters.find(c => c.id === e.target.value);
+      if (!pc) return;
+      setPending(pcToPending(pc));
+      tb.querySelector("#quick-pc").value = "";
+    });
+    updatePendingLabel();
+  }
+
+  function pcToPending(pc) {
+    return {
+      kind: "pc", name: pc.name, hp: pc.hpCurrent != null ? pc.hpCurrent : pc.hpMax,
+      maxHp: pc.hpMax, ac: pc.ac, icon: pc.icon || "🧝", color: "#2f6f8f",
+      size: 1, characterId: pc.id,
+    };
+  }
+
+  function setPending(p) {
+    st.pending = p;
+    updatePendingLabel();
+    toast(`Cliquez sur la carte pour placer ${p.name}`);
+  }
+
+  function updatePendingLabel() {
+    const el = container.querySelector("#pending-label");
+    if (el) el.textContent = st.pending ? `→ placez « ${st.pending.name} » (clic sur la carte)` : "";
+  }
+
+  function openCustomTokenModal() {
+    openModal("Jeton personnalisé", `
+      <div class="grid-3">
+        <div class="field"><label>Nom</label><input id="ct-name" value="PNJ"></div>
+        <div class="field"><label>PV max</label><input id="ct-hp" type="number" value="10" min="1"></div>
+        <div class="field"><label>CA</label><input id="ct-ac" type="number" value="10" min="0"></div>
+        <div class="field"><label>Icône</label><select id="ct-icon">${ICONS.map(i => `<option>${i}</option>`).join("")}</select></div>
+        <div class="field"><label>Couleur</label><input id="ct-color" type="color" value="#8a5a2c"></div>
+        <div class="field"><label>Taille</label><select id="ct-size">
+          <option value="0.5">Petit (½)</option><option value="1" selected>Moyen</option>
+          <option value="2">Grand (2)</option><option value="3">Très grand (3)</option>
+        </select></div>
+      </div>`, (modal) => {
+      const ok = document.createElement("button");
+      ok.className = "primary"; ok.textContent = "Placer";
+      ok.addEventListener("click", () => {
+        const hp = +modal.querySelector("#ct-hp").value || 10;
+        st.pending = {
+          kind: "npc",
+          name: modal.querySelector("#ct-name").value || "PNJ",
+          hp, maxHp: hp,
+          ac: +modal.querySelector("#ct-ac").value || 10,
+          icon: modal.querySelector("#ct-icon").value,
+          color: modal.querySelector("#ct-color").value,
+          size: +modal.querySelector("#ct-size").value || 1,
+        };
+        modal.closest(".modal-backdrop").remove();
+        updatePendingLabel();
+        toast("Cliquez sur la carte pour placer le jeton");
+      });
+      modal.querySelector(".modal-actions").prepend(ok);
+    });
+  }
+
+  function redraw() {
+    const m = map();
+    if (!m || !els.canvas) return;
+    MapView.drawTerrain(els.canvas, m);
+    MapView.drawFogLayer(els.fogCanvas, m);
+    MapView.renderTokens(els.tokensLayer, m, session.tokens, {
+      selectedId: st.selectedTokenId, respectFog: false, hideInvisible: false,
+    });
+    bindTokenEvents();
+  }
+  function redrawFog() { MapView.drawFogLayer(els.fogCanvas, map()); }
+
+  function bindTokenEvents() {
+    els.tokensLayer.querySelectorAll(".token").forEach(el => {
+      el.addEventListener("pointerdown", ev => startDrag(ev, el));
+    });
+  }
+
+  function bindCanvasEvents() {
+    const m = map();
+    els.canvas.style.cursor = st.tool === "select" ? "default" : "crosshair";
+
+    els.canvas.addEventListener("pointerdown", ev => {
+      const rect = els.canvas.getBoundingClientRect();
+      const cell = MapView.pixelToCell(ev, rect);
+      if (cell.x < 0 || cell.y < 0 || cell.x >= m.cols || cell.y >= m.rows) return;
+
+      if (st.pending) { placePending(cell); return; }
+      if (st.tool === "select") return;
+      st.painting = true;
+      paintCell(cell);
+      try { els.canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+    });
+    els.canvas.addEventListener("pointermove", ev => {
+      if (!st.painting) return;
+      const rect = els.canvas.getBoundingClientRect();
+      paintCell(MapView.pixelToCell(ev, rect));
+    });
+    els.canvas.addEventListener("pointerup", () => {
+      if (st.painting) { st.painting = false; commit(); }
+    });
+    els.canvas.addEventListener("contextmenu", ev => ev.preventDefault());
+  }
+
+  function paintCell(cell) {
+    const m = map();
+    const key = MapView.cellKey(cell.x, cell.y);
+    if (st.tool === "fog") m.fog[key] = true;
+    else if (st.tool === "unfog") delete m.fog[key];
+    else if (st.tool === "erase" || st.tool === "floor") delete m.terrain[key];
+    else if (TERRAIN_TYPES[st.tool]) m.terrain[key] = st.tool;
+    MapView.drawTerrain(els.canvas, m);
+    redrawFog();
+  }
+
+  function placePending(cell) {
+    const p = st.pending;
+    const tok = {
+      id: Store.uid("tok"), mapId: map().id, x: cell.x, y: cell.y,
+      name: p.name, kind: p.kind, hp: p.hp, maxHp: p.maxHp, ac: p.ac,
+      icon: p.icon, color: p.color, size: p.size, hidden: false,
+      monsterId: p.monsterId || null, characterId: p.characterId || null, conditions: [],
+    };
+    session.tokens.push(tok);
+    st.selectedTokenId = tok.id;
+    st.pending = null;
+    commit(); updatePendingLabel(); redraw(); renderInspector();
+  }
+
+  function startDrag(ev, el) {
+    if (st.tool !== "select") return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const tk = session.tokens.find(t => t.id === el.dataset.tokenId);
+    if (!tk) return;
+    st.selectedTokenId = tk.id;
+    try { el.setPointerCapture(ev.pointerId); } catch (e) {}
+    els.tokensLayer.querySelectorAll(".token").forEach(t => t.classList.toggle("selected", t.dataset.tokenId === tk.id));
+    renderInspector();
+
+    const offsetX = ev.clientX - el.offsetLeft;
+    const offsetY = ev.clientY - el.offsetTop;
+    const move = e2 => {
+      const wrap = els.tokensLayer.getBoundingClientRect();
+      tk.x = Math.max(0, Math.min(map().cols - 1, Math.round((e2.clientX - offsetX - wrap.left) / MapView.CELL)));
+      tk.y = Math.max(0, Math.min(map().rows - 1, Math.round((e2.clientY - offsetY - wrap.top) / MapView.CELL)));
+      el.style.left = (tk.x * MapView.CELL) + "px";
+      el.style.top = (tk.y * MapView.CELL) + "px";
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      commit(); redraw(); renderInspector();
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  }
+
+  function renderInspector() {
+    if (!els.inspector) return;
+    const tk = session.tokens.find(t => t.id === st.selectedTokenId);
+    const box = els.inspector;
+    if (!tk) {
+      box.innerHTML = `<h3>Jeton</h3><div class="empty">Sélectionnez un jeton sur la carte (outil 🖐️ Select).</div>`;
+      return;
+    }
+    box.innerHTML = `
+      <h3>${esc(tk.icon)} ${esc(tk.name)}</h3>
+      <div class="stack">
+        <div class="row-between">
+          <span class="badge ${tk.hp <= tk.maxHp * .3 ? "red" : "green"}">${tk.hp}/${tk.maxHp} PV</span>
+          <span class="badge gold">CA ${tk.ac}</span>
+        </div>
+        <div class="hpbar ${tk.hp <= tk.maxHp * .3 ? "low" : tk.hp <= tk.maxHp * .6 ? "mid" : ""}"><div style="width:${hpPercent(tk.hp, tk.maxHp)}%"></div></div>
+        <div class="row">
+          <button class="small" data-hp="-1">−1</button><button class="small" data-hp="-5">−5</button>
+          <input type="number" id="insp-dmg" placeholder="Dégâts / soins" style="width:110px">
+          <button class="small primary" id="insp-apply">Appliquer</button>
+        </div>
+        <div class="row">
+          <button class="small" id="insp-hide">${tk.hidden ? "👁️ Rendre visible" : "🙈 Masquer"}</button>
+          <button class="small" id="insp-combat">⚔️ Ajouter au combat</button>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Nom</label><input id="insp-name" value="${esc(tk.name)}"></div>
+          <div class="field"><label>Icône</label><select id="insp-icon">${ICONS.map(i => `<option ${i === tk.icon ? "selected" : ""}>${i}</option>`).join("")}</select></div>
+        </div>
+        <div class="row">
+          <button class="small danger" id="insp-delete">🗑️ Supprimer le jeton</button>
+        </div>
+        ${tk.monsterId ? `<div class="muted tiny">Créature liée au bestiaire — <a href="#" id="insp-view-monster">voir la fiche</a></div>` : ""}
+      </div>
+    `;
+    box.querySelectorAll("[data-hp]").forEach(b => b.addEventListener("click", () => {
+      tk.hp = Math.max(0, tk.hp + (+b.dataset.hp));
+      syncTokenToCombatant(tk);
+      commit(); redraw(); renderInspector();
+    }));
+    box.querySelector("#insp-apply").addEventListener("click", () => {
+      const v = +box.querySelector("#insp-dmg").value;
+      if (!v) return;
+      tk.hp = Math.max(0, Math.min(tk.maxHp, tk.hp - v));
+      syncTokenToCombatant(tk);
+      commit(); redraw(); renderInspector();
+    });
+    box.querySelector("#insp-hide").addEventListener("click", () => {
+      tk.hidden = !tk.hidden; commit(); redraw(); renderInspector();
+    });
+    box.querySelector("#insp-combat").addEventListener("click", () => {
+      addTokenToCombat(tk);
+    });
+    box.querySelector("#insp-name").addEventListener("change", e => {
+      tk.name = e.target.value; commit(); redraw();
+    });
+    box.querySelector("#insp-icon").addEventListener("change", e => {
+      tk.icon = e.target.value; commit(); redraw();
+    });
+    box.querySelector("#insp-delete").addEventListener("click", () => {
+      session.tokens = session.tokens.filter(t => t.id !== tk.id);
+      st.selectedTokenId = null;
+      commit(); redraw(); renderInspector();
+    });
+    const vm = box.querySelector("#insp-view-monster");
+    if (vm) vm.addEventListener("click", e => {
+      e.preventDefault(); tab = "bestiary"; st.selectedMonsterId = tk.monsterId; render();
+    });
+  }
+
+  function syncTokenToCombatant(tk) {
+    const cbt = session.combatants.find(c => c.sourceTokenId === tk.id);
+    if (cbt) cbt.hp = tk.hp;
+  }
+
+  /* ================= ONGLET BESTIAIRE ================= */
+
+  function renderBestiaryTab(content) {
+    content.innerHTML = `
+      <div class="layout-2col">
+        <div class="panel">
+          <div class="panel-title"><h3>Créatures</h3><button class="small primary" id="btn-add-monster">+ Créer</button></div>
+          <input id="bestiary-search" placeholder="🔍 Rechercher…" value="${esc(st.bestiaryFilter)}">
+          <div id="bestiary-list" class="mt"></div>
+        </div>
+        <div class="panel" id="monster-detail"></div>
+      </div>
+    `;
+    renderBestiaryList();
+    const all = [...PRESET_MONSTERS, ...session.bestiary];
+    const sel = all.find(m => m.id === st.selectedMonsterId) || null;
+    renderMonsterDetail(sel);
+    content.querySelector("#bestiary-search").addEventListener("input", e => {
+      st.bestiaryFilter = e.target.value; renderBestiaryList();
+    });
+    content.querySelector("#btn-add-monster").addEventListener("click", () => openMonsterModal(null));
+  }
+
+  function renderBestiaryList() {
+    const list = container.querySelector("#bestiary-list");
+    const q = st.bestiaryFilter.toLowerCase();
+    const items = [...PRESET_MONSTERS, ...session.bestiary].filter(m =>
+      !q || m.name.toLowerCase().includes(q) || (m.type || "").toLowerCase().includes(q)
+    );
+    list.innerHTML = items.length ? "" : `<div class="empty">Aucune créature</div>`;
+    items.forEach(mon => {
+      const isCustom = session.bestiary.some(b => b.id === mon.id);
+      const item = document.createElement("div");
+      item.className = "list-item" + (mon.id === st.selectedMonsterId ? " selected" : "");
+      item.innerHTML = `
+        <span style="font-size:1.2rem">${mon.icon}</span>
+        <div class="grow ellip">${esc(mon.name)}<div class="tiny muted">${esc(mon.type || "")} · ${mon.hp} PV · CA ${mon.ac}</div></div>
+        <span class="badge">FP ${mon.cr}</span>
+        ${isCustom ? '<button class="small icon danger" data-del="1" title="Supprimer">🗑️</button>' : ""}
+      `;
+      item.addEventListener("click", e => {
+        if (e.target.dataset.del) {
+          session.bestiary = session.bestiary.filter(b => b.id !== mon.id);
+          if (st.selectedMonsterId === mon.id) st.selectedMonsterId = null;
+          commit(); renderBestiaryTab(container.querySelector("#dm-content"));
+          return;
+        }
+        st.selectedMonsterId = mon.id;
+        renderBestiaryList();
+        renderMonsterDetail(mon);
+      });
+      list.appendChild(item);
+    });
+  }
+
+  function renderMonsterDetail(mon) {
+    const box = container.querySelector("#monster-detail");
+    if (!mon) {
+      box.innerHTML = `<div class="empty">Sélectionnez une créature pour voir sa fiche complète (stats, actions, capacités).</div>`;
+      return;
+    }
+    box.innerHTML = `
+      <div class="row-between">
+        <h2>${mon.icon} ${esc(mon.name)}</h2>
+        <span class="badge gold">FP ${mon.cr} · ${mon.xp} XP</span>
+      </div>
+      <div class="muted">${esc(mon.type || "")} · Taille ${esc(mon.size)} · Vitesse ${esc(mon.speed || "")}</div>
+      <div class="row mt">
+        <span class="badge red">${mon.hp} PV (${esc(mon.hitDice || "")})</span>
+        <span class="badge blue">CA ${mon.ac}</span>
+      </div>
+      <div class="grid-6 mt">
+        ${ABILITIES.map(a => `<div class="ability-box"><div class="ab-name">${a.short}</div>
+          <div class="ab-score">${(mon.abilities || {})[a.key] != null ? mon.abilities[a.key] : "—"}</div>
+          <div class="ab-mod">${Dice.fmtMod(Dice.abilityMod((mon.abilities || {})[a.key]))}</div></div>`).join("")}
+      </div>
+      <h3 class="mt">Actions</h3>
+      ${(mon.attacks || []).map(at => `
+        <div class="list-item">
+          <div class="grow">
+            <strong>${esc(at.name)}</strong> ${at.bonus ? `<span class="badge">${esc(at.bonus)} pour toucher</span>` : ""} ${at.range ? `<span class="badge">Portée ${esc(at.range)}</span>` : ""}
+            ${at.damage ? `<div class="tiny muted">Dégâts : ${esc(at.damage)} ${esc(at.dmgType || "")}${at.note ? " — " + esc(at.note) : ""}</div>` : (at.note ? `<div class="tiny muted">${esc(at.note)}</div>` : "")}
+          </div>
+          ${at.damage ? `<button class="small" data-roll="${esc(at.damage)}">🎲 Lancer</button>` : ""}
+        </div>`).join("")}
+      ${(mon.traits || []).length ? `<h3 class="mt">Capacités</h3><ul class="muted">${mon.traits.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+      <div class="row mt">
+        <button class="primary" id="mon-place">🗺️ Placer sur la carte</button>
+        <button id="mon-combat">⚔️ Ajouter au combat</button>
+        <button id="mon-duplicate">📄 Dupliquer &amp; modifier</button>
+      </div>
+    `;
+    box.querySelectorAll("[data-roll]").forEach(b => b.addEventListener("click", () => {
+      DM.doRoll("MJ", b.dataset.roll);
+    }));
+    box.querySelector("#mon-place").addEventListener("click", () => {
+      st.pending = {
+        kind: "monster", monsterId: mon.id, name: mon.name,
+        hp: mon.hp, maxHp: mon.hp, ac: mon.ac, icon: mon.icon, color: mon.color,
+        size: mon.size === "G" ? 2 : mon.size === "P" ? 0.7 : 1,
+      };
+      tab = "map"; render();
+      updatePendingLabel();
+    });
+    box.querySelector("#mon-combat").addEventListener("click", () => {
+      addMonsterToCombat(mon);
+      tab = "combat"; render();
+    });
+    box.querySelector("#mon-duplicate").addEventListener("click", () => openMonsterModal(mon));
+  }
+
+  function openMonsterModal(source) {
+    const isEdit = !!source && session.bestiary.some(b => b.id === source.id);
+    const base = source ? JSON.parse(JSON.stringify(source)) : {
+      name: "Nouvelle créature", cr: "1", xp: 200, hp: 20, hitDice: "3d8+3", ac: 13, speed: "9 m",
+      type: "Humanoïde", size: "M", icon: "👹", color: "#7a8f3a",
+      abilities: { for: 12, dex: 12, con: 12, int: 10, sag: 10, cha: 10 },
+      attacks: [{ name: "Attaque", bonus: "+3", damage: "1d6+1", dmgType: "contondant" }], traits: [],
+    };
+    openModal((isEdit ? "Modifier : " : (source ? "Copier : " : "Créer : ")) + esc(base.name), `
+      <div class="grid-3">
+        <div class="field"><label>Nom</label><input id="mm-name" value="${esc(base.name)}"></div>
+        <div class="field"><label>Type</label><input id="mm-type" value="${esc(base.type)}"></div>
+        <div class="field"><label>Taille</label><input id="mm-size" value="${esc(base.size)}"></div>
+        <div class="field"><label>FP</label><input id="mm-cr" value="${esc(base.cr)}"></div>
+        <div class="field"><label>XP</label><input id="mm-xp" type="number" value="${base.xp}"></div>
+        <div class="field"><label>Vitesse</label><input id="mm-speed" value="${esc(base.speed)}"></div>
+        <div class="field"><label>PV</label><input id="mm-hp" type="number" value="${base.hp}"></div>
+        <div class="field"><label>Dés de vie</label><input id="mm-hitdice" value="${esc(base.hitDice)}"></div>
+        <div class="field"><label>CA</label><input id="mm-ac" type="number" value="${base.ac}"></div>
+        <div class="field"><label>Icône</label><select id="mm-icon">${ICONS.map(i => `<option ${i === base.icon ? "selected" : ""}>${i}</option>`).join("")}</select></div>
+      </div>
+      <div class="grid-6 mt">
+        ${ABILITIES.map(a => `<div class="field"><label>${a.short}</label><input type="number" id="mm-ab-${a.key}" value="${base.abilities[a.key]}"></div>`).join("")}
+      </div>
+      <div class="field mt"><label>Attaques (une par ligne : Nom | bonus | dégâts | type)</label>
+        <textarea id="mm-attacks" rows="4">${esc((base.attacks || []).map(a => [a.name, a.bonus, a.damage, a.dmgType].join(" | ")).join("\n"))}</textarea></div>
+      <div class="field mt"><label>Capacités (une par ligne)</label>
+        <textarea id="mm-traits" rows="3">${esc((base.traits || []).join("\n"))}</textarea></div>
+    `, (modal) => {
+      const ok = document.createElement("button");
+      ok.className = "primary"; ok.textContent = "Enregistrer";
+      ok.addEventListener("click", () => {
+        const mon = {
+          id: isEdit ? base.id : Store.uid("mon"),
+          name: modal.querySelector("#mm-name").value || "Créature",
+          type: modal.querySelector("#mm-type").value,
+          size: modal.querySelector("#mm-size").value || "M",
+          cr: modal.querySelector("#mm-cr").value || "1",
+          xp: +modal.querySelector("#mm-xp").value || 0,
+          speed: modal.querySelector("#mm-speed").value || "9 m",
+          hp: +modal.querySelector("#mm-hp").value || 1,
+          hitDice: modal.querySelector("#mm-hitdice").value || "",
+          ac: +modal.querySelector("#mm-ac").value || 10,
+          icon: modal.querySelector("#mm-icon").value,
+          color: base.color || "#7a8f3a",
+          abilities: Object.fromEntries(ABILITIES.map(a => [a.key, +modal.querySelector(`#mm-ab-${a.key}`).value || 10])),
+          attacks: modal.querySelector("#mm-attacks").value.split("\n").filter(Boolean).map(line => {
+            const parts = line.split("|").map(s => s.trim());
+            return { name: parts[0], bonus: parts[1] || "", damage: parts[2] || "", dmgType: parts[3] || "" };
+          }),
+          traits: modal.querySelector("#mm-traits").value.split("\n").filter(Boolean),
+        };
+        if (isEdit) {
+          const i = session.bestiary.findIndex(b => b.id === base.id);
+          session.bestiary[i] = mon;
+        } else {
+          session.bestiary.push(mon);
+        }
+        st.selectedMonsterId = mon.id;
+        commit(); modal.closest(".modal-backdrop").remove();
+        renderBestiaryTab(container.querySelector("#dm-content"));
+      });
+      modal.querySelector(".modal-actions").prepend(ok);
+    });
+  }
+
+  /* ================= ONGLET COMBAT ================= */
+
+  function addTokenToCombat(tk) {
+    if (session.combatants.some(c => c.sourceTokenId === tk.id)) { toast("Déjà dans le combat"); return; }
+    let dexMod = 0;
+    if (tk.monsterId) {
+      const mon = findMonster(tk.monsterId);
+      if (mon) dexMod = Dice.abilityMod(mon.abilities.dex);
+    }
+    session.combatants.push({
+      id: Store.uid("cbt"), name: tk.name, sourceTokenId: tk.id, characterId: tk.characterId || null,
+      initiative: null, hp: tk.hp, maxHp: tk.maxHp, ac: tk.ac, icon: tk.icon,
+      conditions: [], dexMod,
+    });
+    commit(); toast(`${tk.name} ajouté au combat`);
+    if (tab === "combat") render();
+  }
+
+  function addMonsterToCombat(mon, count) {
+    const n = count || 1;
+    for (let i = 0; i < n; i++) {
+      session.combatants.push({
+        id: Store.uid("cbt"), name: n > 1 ? `${mon.name} ${i + 1}` : mon.name,
+        sourceTokenId: null, characterId: null, initiative: null,
+        hp: mon.hp, maxHp: mon.hp, ac: mon.ac, icon: mon.icon,
+        conditions: [], dexMod: Dice.abilityMod((mon.abilities || {}).dex),
+      });
+    }
+    commit(); toast(`${mon.name} ×${n} ajouté au combat`);
+  }
+
+  function renderCombatTab(content) {
+    const cb = session.combat;
+    content.innerHTML = `
+      <div class="layout-2col">
+        <div class="panel">
+          <div class="panel-title"><h3>Ajouter des combatants</h3></div>
+          <div class="stack">
+            <div class="grid-2">
+              <div class="field"><label>Nom</label><input id="cb-name" placeholder="Ex : Garde"></div>
+              <div class="field"><label>PV max</label><input id="cb-hp" type="number" value="10" min="1"></div>
+            </div>
+            <button class="small" id="cb-add">+ Ajouter manuellement</button>
+            <div class="row">
+              <span class="muted tiny">Bestiaire :</span>
+              <select id="cb-monster" style="width:auto">
+                ${[...PRESET_MONSTERS, ...session.bestiary].map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("")}
+              </select>
+              <input id="cb-count" type="number" value="1" min="1" max="10" style="width:56px">
+              <button class="small" id="cb-add-monster">+</button>
+            </div>
+            <div class="row">
+              <span class="muted tiny">Jetons de la carte :</span>
+              <select id="cb-token" style="width:auto">
+                ${mapTokens().map(t => `<option value="${t.id}">${esc(t.icon)} ${esc(t.name)}</option>`).join("")}
+              </select>
+              <button class="small" id="cb-add-token">+</button>
+              <button class="small" id="cb-add-all-pcs">Tous les PJ</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">
+            <h3>⚔️ Ordre d'initiative</h3>
+            <span class="badge ${cb.active ? "red" : ""}">${cb.active ? `Round ${cb.round}` : "Hors combat"}</span>
+          </div>
+          <div class="row" style="margin-bottom:.7rem">
+            <button class="primary" id="cb-roll-all">🎲 Initiative pour tous</button>
+            <button id="cb-start">${cb.active ? "⏹️ Terminer" : "▶️ Commencer"}</button>
+            <button id="cb-next">⏭️ Tour suivant</button>
+            <button class="danger" id="cb-clear">Vider</button>
+          </div>
+          <div id="init-list"></div>
+        </div>
+      </div>
+    `;
+
+    content.querySelector("#cb-add").addEventListener("click", () => {
+      const name = content.querySelector("#cb-name").value.trim() || "Combatant";
+      const hp = +content.querySelector("#cb-hp").value || 10;
+      session.combatants.push({ id: Store.uid("cbt"), name, sourceTokenId: null, characterId: null, initiative: null, hp, maxHp: hp, ac: 10, icon: "👤", conditions: [], dexMod: 0 });
+      commit(); renderCombatTab(content);
+    });
+    content.querySelector("#cb-add-monster").addEventListener("click", () => {
+      const mon = findMonster(content.querySelector("#cb-monster").value);
+      if (mon) {
+        addMonsterToCombat(mon, Math.max(1, +content.querySelector("#cb-count").value || 1));
+        renderCombatTab(content);
+      }
+    });
+    content.querySelector("#cb-add-token").addEventListener("click", () => {
+      const tk = session.tokens.find(t => t.id === content.querySelector("#cb-token").value);
+      if (tk) { addTokenToCombat(tk); renderCombatTab(content); }
+    });
+    content.querySelector("#cb-add-all-pcs").addEventListener("click", () => {
+      session.characters.forEach(pc => {
+        if (!session.combatants.some(c => c.characterId === pc.id)) {
+          session.combatants.push({
+            id: Store.uid("cbt"), name: pc.name, characterId: pc.id, sourceTokenId: null,
+            initiative: null, hp: pc.hpCurrent != null ? pc.hpCurrent : pc.hpMax, maxHp: pc.hpMax,
+            ac: pc.ac, icon: pc.icon || "🧝", conditions: [], dexMod: Dice.abilityMod(pc.abilities.dex),
+          });
+        }
+      });
+      commit(); renderCombatTab(content);
+    });
+    content.querySelector("#cb-roll-all").addEventListener("click", () => {
+      session.combatants.forEach(c => {
+        c.initiative = Dice.rollDie(20) + (c.dexMod || 0);
+      });
+      session.combatants.sort((a, b) => (b.initiative || 0) - (a.initiative || 0));
+      commit(); renderCombatTab(content);
+      toast("Initiatives lancées !");
+    });
+    content.querySelector("#cb-start").addEventListener("click", () => {
+      if (cb.active) { cb.active = false; cb.round = 0; cb.turnIndex = 0; }
+      else { cb.active = true; cb.round = 1; cb.turnIndex = 0; }
+      commit(); renderCombatTab(content);
+    });
+    content.querySelector("#cb-next").addEventListener("click", () => {
+      if (!session.combatants.length) return;
+      if (!cb.active) { toast("Commencez d'abord le combat"); return; }
+      cb.turnIndex++;
+      if (cb.turnIndex >= session.combatants.length) { cb.turnIndex = 0; cb.round++; }
+      commit(); renderCombatTab(content);
+    });
+    content.querySelector("#cb-clear").addEventListener("click", () => {
+      session.combatants = [];
+      cb.active = false; cb.round = 0; cb.turnIndex = 0;
+      commit(); renderCombatTab(content);
+    });
+
+    renderInitList(content.querySelector("#init-list"));
+  }
+
+  function renderInitList(listEl) {
+    listEl.innerHTML = session.combatants.length ? "" : `<div class="empty">Aucun combatant. Ajoutez des créatures, jetons ou PJ.</div>`;
+    session.combatants.forEach((c, i) => {
+      const isActive = session.combat.active && i === session.combat.turnIndex;
+      const row = document.createElement("div");
+      row.className = "init-row" + (isActive ? " active" : "");
+      row.innerHTML = `
+        <div class="init-badge">${c.initiative == null ? "—" : c.initiative}</div>
+        <span style="font-size:1.2rem">${c.icon || "👤"}</span>
+        <div class="grow">
+          <div class="row-between"><strong>${esc(c.name)}</strong><span class="tiny muted">CA ${c.ac}</span></div>
+          <div class="hpbar ${c.hp <= c.maxHp * .3 ? "low" : c.hp <= c.maxHp * .6 ? "mid" : ""}"><div style="width:${hpPercent(c.hp, c.maxHp)}%"></div></div>
+          <div class="tiny muted">${c.hp}/${c.maxHp} PV ${c.conditions.length ? "· " + c.conditions.map(x => `<span class="cond-chip">${esc(x)}</span>`).join(" ") : ""}</div>
+        </div>
+        <div class="row">
+          <button class="small icon" data-dmg="-1" title="-1 PV">−1</button>
+          <button class="small icon" data-dmg="-5" title="-5 PV">−5</button>
+          <input type="number" placeholder="±PV" data-hp-input style="width:64px">
+          <button class="small icon" data-cond="1" title="Conditions">🏷️</button>
+          <button class="small icon danger" data-del="1" title="Retirer">✕</button>
+        </div>
+      `;
+      const applyHp = delta => {
+        c.hp = Math.max(0, Math.min(c.maxHp, c.hp + delta));
+        if (c.sourceTokenId) { const tk = session.tokens.find(t => t.id === c.sourceTokenId); if (tk) tk.hp = c.hp; }
+        if (c.characterId) { const pc = session.characters.find(p => p.id === c.characterId); if (pc) pc.hpCurrent = c.hp; }
+        commit(); renderInitList(listEl);
+      };
+      row.querySelectorAll("[data-dmg]").forEach(b => b.addEventListener("click", () => applyHp(+b.dataset.dmg)));
+      row.querySelector("[data-hp-input]").addEventListener("change", e => {
+        const v = +e.target.value;
+        if (v) applyHp(-v);
+      });
+      row.querySelector("[data-cond]").addEventListener("click", () => {
+        openModal(`Conditions — ${esc(c.name)}`, `
+          <div class="grid-3">
+            ${CONDITIONS.map(cond => `<label class="row">
+              <input type="checkbox" value="${cond}" ${c.conditions.includes(cond) ? "checked" : ""}> <span>${cond}</span>
+            </label>`).join("")}
+          </div>`, (modal) => {
+          const ok = document.createElement("button");
+          ok.className = "primary"; ok.textContent = "OK";
+          ok.addEventListener("click", () => {
+            c.conditions = [...modal.querySelectorAll("input:checked")].map(x => x.value);
+            commit(); modal.closest(".modal-backdrop").remove(); renderInitList(listEl);
+          });
+          modal.querySelector(".modal-actions").prepend(ok);
+        });
+      });
+      row.querySelector("[data-del]").addEventListener("click", () => {
+        session.combatants.splice(i, 1);
+        if (session.combat.turnIndex >= session.combatants.length) session.combat.turnIndex = 0;
+        commit(); renderInitList(listEl);
+      });
+      listEl.appendChild(row);
+    });
+  }
+
+  /* ================= ONGLET PERSONNAGES ================= */
+
+  function renderPlayersTab(content) {
+    content.innerHTML = `
+      <div class="panel">
+        <div class="panel-title">
+          <h3>👥 Personnages de la campagne</h3>
+          <button class="small primary" id="btn-add-pc">+ Créer un personnage</button>
+        </div>
+        <div id="pc-list"></div>
+        <div class="muted tiny mt">Les joueurs peuvent créer et gérer leurs fiches depuis le <a href="#/player/${session.id}">mode Joueur</a>. Les PV sont synchronisés avec le tracker de combat.</div>
+      </div>
+    `;
+    const list = content.querySelector("#pc-list");
+    list.innerHTML = session.characters.length ? "" : `<div class="empty">Aucun personnage pour l'instant.</div>`;
+    session.characters.forEach(pc => {
+      const item = document.createElement("div");
+      item.className = "list-item";
+      item.innerHTML = `
+        <span style="font-size:1.4rem">${pc.icon || "🧝"}</span>
+        <div class="grow">
+          <strong>${esc(pc.name)}</strong>
+          <div class="tiny muted">${esc(pc.race || "?")} ${esc(pc.className || "?")} niv. ${pc.level || 1} · CA ${pc.ac}</div>
+        </div>
+        <span class="badge ${pc.hpCurrent <= pc.hpMax * .3 ? "red" : "green"}">${pc.hpCurrent != null ? pc.hpCurrent : pc.hpMax}/${pc.hpMax} PV</span>
+        <button class="small" data-edit="1">✏️</button>
+        <button class="small" data-place="1">🗺️ Placer</button>
+      `;
+      item.querySelector("[data-edit]").addEventListener("click", () => {
+        Player.openSheetEditor(pc, () => { commit(); renderPlayersTab(content); });
+      });
+      item.querySelector("[data-place]").addEventListener("click", () => {
+        setPending(pcToPending(pc));
+        tab = "map"; render();
+      });
+      list.appendChild(item);
+    });
+    content.querySelector("#btn-add-pc").addEventListener("click", () => {
+      const pc = Player.createCharacter();
+      session.characters.push(pc);
+      commit();
+      Player.openSheetEditor(pc, () => { commit(); renderPlayersTab(content); });
+    });
+  }
+
+  /* ================= ONGLET DÉS & NOTES ================= */
+
+  function renderDiceTab(content) {
+    content.innerHTML = `
+      <div class="layout-2col">
+        <div class="panel">
+          <h3>🎲 Plateau de dés</h3>
+          <div class="dice-tray">
+            ${[4, 6, 8, 10, 12, 20, 100].map(s => `<button class="die-btn" data-die="1d${s}">d${s}</button>`).join("")}
+          </div>
+          <div class="row mt">
+            <input id="dice-notation" placeholder="Notation : ex 2d6+3" style="flex:1">
+            <button class="primary" id="dice-roll">Lancer</button>
+          </div>
+          <div class="row mt">
+            <span class="muted tiny">d20 :</span>
+            <button class="small" data-d20="normal">Normal</button>
+            <button class="small" data-d20="avantage">Avantage</button>
+            <button class="small" data-d20="desavantage">Désavantage</button>
+          </div>
+          <h3 class="mt">📜 Journal des dés (partagé)</h3>
+          <div id="dm-roll-log" class="roll-log scroll-y" style="max-height:320px"></div>
+        </div>
+        <div class="panel">
+          <h3>📝 Notes de session</h3>
+          <textarea id="dm-notes" rows="14" placeholder="Scène en cours, PNJ rencontrés, trésors distribués, quêtes…">${esc(session.notes)}</textarea>
+          <div class="muted tiny mt">Sauvegarde automatique.</div>
+        </div>
+      </div>
+    `;
+    bindDiceUI(content, "MJ");
+    const notesEl = content.querySelector("#dm-notes");
+    notesEl.addEventListener("input", () => { session.notes = notesEl.value; commit(); });
+  }
+
+  function bindDiceUI(scope, who) {
+    scope.querySelectorAll("[data-die]").forEach(b => b.addEventListener("click", () => {
+      DM.doRoll(who, b.dataset.die);
+    }));
+    scope.querySelectorAll("[data-d20]").forEach(b => b.addEventListener("click", () => {
+      const r = Dice.d20(b.dataset.d20);
+      const crit = r.kept === 20, fail = r.kept === 1;
+      addRollLog(who, `d20 ${b.dataset.d20}${r.dropped != null ? ` (${r.rolls.join(" vs ")})` : ""}`, { total: r.kept, detail: r.rolls.join(", ") }, crit, fail);
+      toast(`${b.dataset.d20} : ${r.kept}${crit ? " ⭐ CRITIQUE !" : fail ? " 💀 Échec critique !" : ""}`);
+      rerenderRollLogs();
+    }));
+    const notation = scope.querySelector("#dice-notation");
+    const btn = scope.querySelector("#dice-roll");
+    if (btn) btn.addEventListener("click", () => DM.doRoll(who, notation.value));
+    if (notation) notation.addEventListener("keydown", e => { if (e.key === "Enter") DM.doRoll(who, notation.value); });
+    rerenderRollLogs();
+  }
+
+  function doRollInternal(who, notation) {
+    if (!notation) return;
+    const r = Dice.roll(notation);
+    const crit = notation.includes("d20") && r.parts.some(p => p.kind === "dice" && p.sides === 20 && p.rolls.includes(20));
+    const fail = notation.includes("d20") && r.parts.some(p => p.kind === "dice" && p.sides === 20 && p.rolls.includes(1));
+    addRollLog(who, notation, r, crit, fail);
+    toast(`${notation} → ${r.total} ${r.detail}`);
+    rerenderRollLogs();
+  }
+
+  function addRollLog(who, notation, r, crit, fail) {
+    session.diceLog.unshift({
+      who, notation, total: r.total, detail: r.detail,
+      crit: !!crit, fail: !!fail,
+      time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
+    });
+    session.diceLog = session.diceLog.slice(0, 60);
+    commit();
+  }
+
+  function rerenderRollLogs() {
+    document.querySelectorAll(".roll-log").forEach(el => {
+      el.innerHTML = session.diceLog.length ? "" : `<div class="empty">Aucun lancer</div>`;
+      session.diceLog.slice(0, 25).forEach(entry => {
+        const d = document.createElement("div");
+        d.className = "roll-entry" + (entry.crit ? " crit" : entry.fail ? " fail" : "");
+        d.innerHTML = `<span class="muted tiny">${entry.time} · ${esc(entry.who)}</span> <strong>${esc(entry.notation)}</strong> → <span class="roll-total">${entry.total}</span> <span class="muted tiny">${esc(entry.detail || "")}${entry.crit ? " ⭐" : entry.fail ? " 💀" : ""}</span>`;
+        el.appendChild(d);
+      });
+    });
+  }
+
+  return {
+    mount,
+    doRoll: doRollInternal,
+    addRollLog,
+    rerenderRollLogs,
+  };
+})();

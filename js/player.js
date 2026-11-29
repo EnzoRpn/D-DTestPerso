@@ -1,0 +1,571 @@
+/* ===== player.js — écran Joueur : fiche de personnage, dés, vue carte ===== */
+"use strict";
+
+const Player = (() => {
+  let session = null;
+  let container = null;
+  let tab = "sheet";
+  let charId = null;
+
+  function createCharacter() {
+    return {
+      id: Store.uid("pc"),
+      name: "Nouveau héros",
+      race: "Humain", className: "Guerrier", level: 1, background: "", alignment: "",
+      icon: "🧝",
+      abilities: { for: 10, dex: 10, con: 10, int: 10, sag: 10, cha: 10 },
+      hpMax: 10, hpCurrent: 10, hpTemp: 0, ac: 10, speed: "9 m", initMisc: 0,
+      skills: {},
+      attacks: [{ name: "Attaque", bonus: "+2", damage: "1d8" }],
+      equipment: "", features: "",
+      spells: [],
+      money: { pp: 0, po: 10, pc: 0 },
+      personalNotes: "",
+    };
+  }
+
+  function mount(c, sessionId, opts) {
+    container = c;
+    session = Store.getSession(sessionId);
+    if (!session) { location.hash = "#/"; return; }
+    charId = (opts && opts.charId) || localStorage.getItem("gs-last-char-" + sessionId) || null;
+    tab = (opts && opts.tab) || "sheet";
+    render();
+  }
+
+  function myChar() {
+    return session.characters.find(c => c.id === charId) || null;
+  }
+
+  function render() {
+    const el = document.getElementById("topbar-session");
+    if (el) el.innerHTML = `Joueur — <strong>${esc(session.name)}</strong>`;
+
+    if (!session.characters.length) {
+      container.innerHTML = `
+        <div class="panel" style="max-width:560px;margin:2rem auto;text-align:center">
+          <h2>🛡️ Bienvenue, aventurier !</h2>
+          <p class="muted">Cette campagne n'a pas encore de personnage. Créez le vôtre pour rejoindre la table.</p>
+          <button class="primary" id="btn-create-first">⚔️ Créer mon personnage</button>
+          <p class="tiny muted mt">Ou revenez à <a href="#/">l'accueil</a> pour choisir une autre campagne.</p>
+        </div>`;
+      container.querySelector("#btn-create-first").addEventListener("click", () => {
+        const pc = createCharacter();
+        session.characters.push(pc);
+        charId = pc.id;
+        Store.save();
+        openSheetEditor(pc, () => { Store.save(); render(); });
+      });
+      return;
+    }
+
+    if (!myChar()) {
+      renderCharPicker();
+      return;
+    }
+    localStorage.setItem("gs-last-char-" + session.id, charId);
+    renderMain();
+  }
+
+  function renderCharPicker() {
+    container.innerHTML = `
+      <div class="panel" style="max-width:640px;margin:1.5rem auto">
+        <h2>🛡️ Qui jouez-vous ?</h2>
+        <div class="stack" id="char-options"></div>
+        <div class="row mt">
+          <button class="primary" id="btn-new-char">+ Créer un nouveau personnage</button>
+        </div>
+      </div>`;
+    const opts = container.querySelector("#char-options");
+    session.characters.forEach(pc => {
+      const item = document.createElement("div");
+      item.className = "list-item clickable";
+      item.innerHTML = `
+        <span style="font-size:1.4rem">${pc.icon || "🧝"}</span>
+        <div class="grow">
+          <strong>${esc(pc.name)}</strong>
+          <div class="tiny muted">${esc(pc.race || "?")} ${esc(pc.className || "?")} niv. ${pc.level || 1}</div>
+        </div>
+        <span class="badge green">${pc.hpCurrent != null ? pc.hpCurrent : pc.hpMax}/${pc.hpMax} PV</span>
+        <span class="badge gold">CA ${pc.ac}</span>`;
+      item.addEventListener("click", () => { charId = pc.id; render(); });
+      opts.appendChild(item);
+    });
+    container.querySelector("#btn-new-char").addEventListener("click", () => {
+      const pc = createCharacter();
+      session.characters.push(pc);
+      Store.save();
+      charId = pc.id;
+      openSheetEditor(pc, () => { Store.save(); render(); });
+    });
+  }
+
+  function renderMain() {
+    const pc = myChar();
+    const tabs = [
+      ["sheet", "📜 Fiche"],
+      ["map", "🗺️ Carte"],
+      ["dice", "🎲 Dés"],
+      ["spells", "✨ Sorts & Attaques"],
+    ];
+    container.innerHTML = `
+      <div class="row-between" style="margin-bottom:.8rem">
+        <div class="row">
+          <h1 style="margin:0">${pc.icon || "🧝"} ${esc(pc.name)}</h1>
+          <button class="small ghost" id="pl-switch">Changer de personnage</button>
+        </div>
+        <div class="row">
+          <span class="badge ${pc.hpCurrent <= pc.hpMax * .3 ? "red" : "green"}">❤️ ${pc.hpCurrent}/${pc.hpMax} PV</span>
+          <span class="badge gold">🛡️ CA ${pc.ac}</span>
+          <span class="badge">⚡ Initiative ${Dice.fmtMod(Dice.abilityMod(pc.abilities.dex) + (+pc.initMisc || 0))}</span>
+        </div>
+      </div>
+      <div class="sheet-tabs" id="pl-tabs">
+        ${tabs.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "active" : ""}">${label}</button>`).join("")}
+      </div>
+      <div id="pl-content"></div>
+    `;
+    container.querySelector("#pl-switch").addEventListener("click", () => { charId = null; render(); });
+    container.querySelectorAll("#pl-tabs button").forEach(b =>
+      b.addEventListener("click", () => { tab = b.dataset.tab; render(); })
+    );
+    const content = container.querySelector("#pl-content");
+    if (tab === "sheet") renderSheet(content, pc);
+    else if (tab === "map") renderMap(content, pc);
+    else if (tab === "dice") renderDice(content, pc);
+    else if (tab === "spells") renderSpells(content, pc);
+  }
+
+  /* ---------- Fiche ---------- */
+
+  function renderSheet(content, pc) {
+    const mod = k => Dice.abilityMod(pc.abilities[k]);
+    content.innerHTML = `
+      <div class="layout-2col">
+        <div class="panel">
+          <div class="panel-title"><h3>Caractéristiques</h3><button class="small" id="pc-edit">✏️ Modifier</button></div>
+          <div class="grid-6">
+            ${ABILITIES.map(a => `<div class="ability-box" title="${a.name}">
+              <div class="ab-name">${a.short}</div>
+              <div class="ab-score">${pc.abilities[a.key]}</div>
+              <div class="ab-mod">${Dice.fmtMod(mod(a.key))}</div>
+              <button class="small ghost icon" data-check="${a.key}" title="Jet de ${a.name}">🎲</button>
+            </div>`).join("")}
+          </div>
+          <div class="grid-3 mt">
+            <div class="card"><div class="tiny muted">Points de vie</div>
+              <div class="row mt"><button class="small" id="pc-hp-minus">−1</button>
+              <strong>${pc.hpCurrent}/${pc.hpMax}</strong>${pc.hpTemp ? ` <span class="badge blue">+${pc.hpTemp} temp</span>` : ""}
+              <button class="small" id="pc-hp-plus">+1</button></div>
+              <div class="hpbar ${pc.hpCurrent <= pc.hpMax * .3 ? "low" : pc.hpCurrent <= pc.hpMax * .6 ? "mid" : ""}"><div style="width:${hpPercent(pc.hpCurrent, pc.hpMax)}%"></div></div>
+            </div>
+            <div class="card"><div class="tiny muted">Classe d'armure</div><strong style="font-size:1.5rem">${pc.ac}</strong></div>
+            <div class="card"><div class="tiny muted">Vitesse</div><strong style="font-size:1.5rem">${esc(pc.speed || "9 m")}</strong></div>
+          </div>
+          <div class="grid-3 mt">
+            <div class="card"><div class="tiny muted">Niveau & XP</div><strong>Niv. ${pc.level || 1}</strong> <span class="muted tiny">· ${esc(pc.alignment || "")}</span></div>
+            <div class="card"><div class="tiny muted">Bourse</div><strong>${pc.money.po} po</strong> <span class="muted tiny">· ${pc.money.pp} pp · ${pc.money.pc} pc</span></div>
+            <div class="card"><div class="tiny muted">État</div><strong>${pc.hpCurrent <= 0 ? "☠️ À 0 PV" : "🩺 Stable"}</strong></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Compétences</h3>
+          <div id="skills-list"></div>
+          <h3 class="mt">Équipement</h3>
+          <div class="muted" style="white-space:pre-wrap">${esc(pc.equipment || "—")}</div>
+          <h3 class="mt">Traits & capacités</h3>
+          <div class="muted" style="white-space:pre-wrap">${esc(pc.features || "—")}</div>
+          <h3 class="mt">Notes personnelles</h3>
+          <textarea id="pc-notes" rows="5" placeholder="Indices, contacts, objectifs…">${esc(pc.personalNotes || "")}</textarea>
+        </div>
+      </div>
+    `;
+
+    const skillsEl = content.querySelector("#skills-list");
+    SKILLS.forEach(sk => {
+      const prof = !!pc.skills[sk.name];
+      const total = mod(sk.ab) + (prof ? profBonus(pc) : 0);
+      const row = document.createElement("div");
+      row.className = "skill-row";
+      row.innerHTML = `
+        <input type="checkbox" ${prof ? "checked" : ""} title="Maîtrisé">
+        <span class="sk-mod">${Dice.fmtMod(total)}</span>
+        <span class="grow" style="cursor:pointer">${sk.name} <span class="muted tiny">(${ABILITIES.find(a => a.key === sk.ab).short})</span></span>
+        <button class="small ghost icon" data-roll="1">🎲</button>
+      `;
+      row.querySelector("input").addEventListener("change", e => {
+        pc.skills[sk.name] = e.target.checked; Store.save(); renderSheet(content, pc);
+      });
+      row.querySelector("[data-roll]").addEventListener("click", () => {
+        const r = Dice.d20();
+        DM.addRollLog(pc.name, `${sk.name} (d20${Dice.fmtMod(total)})`, { total: r.kept + total, detail: `${r.kept}${Dice.fmtMod(total)}` }, r.kept === 20, r.kept === 1);
+        toast(`${sk.name} : ${r.kept} ${Dice.fmtMod(total)} = ${r.kept + total}`);
+        renderRollLog(content.querySelector(".roll-log"));
+      });
+      skillsEl.appendChild(row);
+    });
+
+    content.querySelectorAll("[data-check]").forEach(b => b.addEventListener("click", () => {
+      const key = b.dataset.check;
+      const total = mod(key);
+      const r = Dice.d20();
+      DM.addRollLog(pc.name, `Jet de ${ABILITIES.find(a => a.key === key).name}`, { total: r.kept + total, detail: `${r.kept}${Dice.fmtMod(total)}` }, r.kept === 20, r.kept === 1);
+      toast(`${ABILITIES.find(a => a.key === key).name} : ${r.kept} ${Dice.fmtMod(total)} = ${r.kept + total}`);
+    }));
+
+    content.querySelector("#pc-hp-minus").addEventListener("click", () => {
+      pc.hpCurrent = Math.max(0, pc.hpCurrent - 1);
+      syncHpToCombat(pc); Store.save(); renderMain();
+    });
+    content.querySelector("#pc-hp-plus").addEventListener("click", () => {
+      pc.hpCurrent = Math.min(pc.hpMax, pc.hpCurrent + 1);
+      syncHpToCombat(pc); Store.save(); renderMain();
+    });
+    content.querySelector("#pc-notes").addEventListener("input", e => {
+      pc.personalNotes = e.target.value; Store.save();
+    });
+    content.querySelector("#pc-edit").addEventListener("click", () => {
+      openSheetEditor(pc, () => { Store.save(); renderMain(); });
+    });
+  }
+
+  function profBonus(pc) {
+    return 2 + Math.floor(((pc.level || 1) - 1) / 4);
+  }
+
+  function syncHpToCombat(pc) {
+    session.combatants.filter(c => c.characterId === pc.id).forEach(c => { c.hp = pc.hpCurrent; });
+    session.tokens.filter(t => t.characterId === pc.id).forEach(t => { t.hp = pc.hpCurrent; });
+  }
+
+  /* ---------- Carte (lecture seule) ---------- */
+
+  function renderMap(content, pc) {
+    const m = session.maps.find(mp => mp.id === session.activeMapId) || session.maps[0];
+    if (!m) { content.innerHTML = `<div class="empty">Aucune carte pour l'instant.</div>`; return; }
+    content.innerHTML = `
+      <div class="panel">
+        <div class="panel-title"><h3>🗺️ ${esc(m.name)}</h3>
+          <div class="row">
+            <span class="badge ${session.combat.active ? "red" : ""}">${session.combat.active ? `⚔️ Round ${session.combat.round}` : "Pas de combat"}</span>
+            <button class="small" id="pl-recenter">Recentrer</button>
+          </div>
+        </div>
+        <div class="map-wrap" id="pl-map-wrap">
+          <canvas id="pl-map-canvas"></canvas>
+          <div id="pl-tokens-layer" style="position:absolute;inset:0"></div>
+          <canvas id="pl-fog-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:10"></canvas>
+        </div>
+        <div class="muted tiny mt">Vue joueur : le brouillard masque les zones que le MJ n'a pas encore révélées.</div>
+        ${session.combat.active ? renderCombatOverview() : ""}
+      </div>
+    `;
+    const canvas = content.querySelector("#pl-map-canvas");
+    const fogCanvas = content.querySelector("#pl-fog-canvas");
+    const layer = content.querySelector("#pl-tokens-layer");
+    MapView.drawTerrain(canvas, m);
+    MapView.drawFogLayer(fogCanvas, m);
+    MapView.renderTokens(layer, m, session.tokens, {
+      respectFog: true, hideInvisible: true,
+      selectedId: session.tokens.find(t => t.characterId === pc.id)?.id,
+    });
+    content.querySelector("#pl-recenter").addEventListener("click", () => {
+      content.querySelector("#pl-map-wrap").scrollIntoView({ block: "center" });
+    });
+  }
+
+  function renderCombatOverview() {
+    const rows = session.combatants.map((c, i) => {
+      const active = i === session.combat.turnIndex;
+      return `<div class="init-row ${active ? "active" : ""}">
+        <div class="init-badge">${c.initiative == null ? "—" : c.initiative}</div>
+        <span>${c.icon || "👤"}</span>
+        <div class="grow">
+          <strong>${esc(c.name)}</strong> ${c.characterId === charId ? '<span class="badge blue">vous</span>' : ""}
+          <div class="tiny muted">${c.hp <= 0 ? "☠️ à terre" : c.hp + "/" + c.maxHp + " PV"} ${c.conditions.length ? "· " + esc(c.conditions.join(", ")) : ""}</div>
+        </div>
+      </div>`;
+    }).join("");
+    return `<h3 class="mt">⚔️ Ordre d'initiative (lecture seule)</h3>${rows}`;
+  }
+
+  /* ---------- Dés ---------- */
+
+  function renderDice(content, pc) {
+    content.innerHTML = `
+      <div class="layout-2col">
+        <div class="panel">
+          <h3>🎲 Plateau de dés — ${esc(pc.name)}</h3>
+          <div class="dice-tray">
+            ${[4, 6, 8, 10, 12, 20, 100].map(s => `<button class="die-btn" data-die="1d${s}">d${s}</button>`).join("")}
+          </div>
+          <div class="row mt">
+            <input id="dice-notation" placeholder="Notation : ex 2d6+3" style="flex:1">
+            <button class="primary" id="dice-roll">Lancer</button>
+          </div>
+          <div class="row mt">
+            <span class="muted tiny">d20 :</span>
+            <button class="small" data-d20="normal">Normal</button>
+            <button class="small" data-d20="avantage">Avantage</button>
+            <button class="small" data-d20="desavantage">Désavantage</button>
+          </div>
+          <h3 class="mt">📜 Journal des dés (partagé avec le MJ)</h3>
+          <div class="roll-log scroll-y" style="max-height:320px"></div>
+        </div>
+        <div class="panel">
+          <h3>🗡️ Attaques rapides</h3>
+          <div id="quick-attacks"></div>
+          <h3 class="mt">🧪 Tests rapides</h3>
+          <div class="row">
+            ${["Perception", "Discrétion", "Intuition", "Athlétisme"].map(s => `<button class="small" data-skill="${s}">${s}</button>`).join("")}
+          </div>
+        </div>
+      </div>
+    `;
+    content.querySelectorAll("[data-die]").forEach(b => b.addEventListener("click", () => rollAndLog(pc, b.dataset.die)));
+    content.querySelectorAll("[data-d20]").forEach(b => b.addEventListener("click", () => {
+      const r = Dice.d20(b.dataset.d20);
+      logRoll(pc, `d20 ${b.dataset.d20}${r.dropped != null ? ` (${r.rolls.join(" vs ")})` : ""}`, r.kept, r.rolls.join(", "), r.kept === 20, r.kept === 1);
+      toast(`${b.dataset.d20} : ${r.kept}`);
+      renderRollLog(content.querySelector(".roll-log"));
+    }));
+    const notation = content.querySelector("#dice-notation");
+    content.querySelector("#dice-roll").addEventListener("click", () => rollAndLog(pc, notation.value));
+    notation.addEventListener("keydown", e => { if (e.key === "Enter") rollAndLog(pc, notation.value); });
+
+    const qa = content.querySelector("#quick-attacks");
+    (pc.attacks || []).forEach(at => {
+      const row = document.createElement("div");
+      row.className = "list-item";
+      row.innerHTML = `
+        <div class="grow"><strong>${esc(at.name)}</strong>
+          <div class="tiny muted">${at.bonus ? esc(at.bonus) + " pour toucher · " : ""}${esc(at.damage || "")} ${esc(at.dmgType || "")}</div>
+        </div>
+        ${at.bonus ? `<button class="small" data-t="1">🎯 Toucher</button>` : ""}
+        ${at.damage ? `<button class="small" data-d="1">💥 Dégâts</button>` : ""}
+      `;
+      row.querySelector("[data-t]")?.addEventListener("click", () => {
+        const bonus = parseInt(String(at.bonus).replace(/[+\s]/g, ""), 10) || 0;
+        const r = Dice.d20();
+        logRoll(pc, `Attaque : ${at.name}`, r.kept + bonus, `${r.kept}${Dice.fmtMod(bonus)}`, r.kept === 20, r.kept === 1);
+        toast(`${at.name} : ${r.kept} ${Dice.fmtMod(bonus)} = ${r.kept + bonus} pour toucher`);
+        renderRollLog(content.querySelector(".roll-log"));
+      });
+      row.querySelector("[data-d]")?.addEventListener("click", () => rollAndLog(pc, at.damage, `Dégâts : ${at.name}`));
+      qa.appendChild(row);
+    });
+
+    content.querySelectorAll("[data-skill]").forEach(b => b.addEventListener("click", () => {
+      const sk = SKILLS.find(s => s.name === b.dataset.skill);
+      if (!sk) return;
+      const total = Dice.abilityMod(pc.abilities[sk.ab]) + (pc.skills[sk.name] ? profBonus(pc) : 0);
+      const r = Dice.d20();
+      logRoll(pc, `${sk.name}`, r.kept + total, `${r.kept}${Dice.fmtMod(total)}`, r.kept === 20, r.kept === 1);
+      toast(`${sk.name} : ${r.kept} ${Dice.fmtMod(total)} = ${r.kept + total}`);
+      renderRollLog(content.querySelector(".roll-log"));
+    }));
+
+    renderRollLog(content.querySelector(".roll-log"));
+  }
+
+  function rollAndLog(pc, notation, label) {
+    if (!notation) return;
+    const r = Dice.roll(notation);
+    const crit = notation.includes("d20") && r.parts.some(p => p.kind === "dice" && p.sides === 20 && p.rolls.includes(20));
+    const fail = notation.includes("d20") && r.parts.some(p => p.kind === "dice" && p.sides === 20 && p.rolls.includes(1));
+    logRoll(pc, label || notation, r.total, r.detail, crit, fail);
+    toast(`${label || notation} → ${r.total} ${r.detail}`);
+    document.querySelectorAll(".roll-log").forEach(el => renderRollLog(el));
+  }
+
+  function logRoll(pc, notation, total, detail, crit, fail) {
+    session.diceLog.unshift({
+      who: pc.name, notation, total, detail,
+      crit: !!crit, fail: !!fail,
+      time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
+    });
+    session.diceLog = session.diceLog.slice(0, 60);
+    Store.save();
+  }
+
+  function renderRollLog(el) {
+    if (!el) return;
+    el.innerHTML = session.diceLog.length ? "" : `<div class="empty">Aucun lancer</div>`;
+    session.diceLog.slice(0, 25).forEach(entry => {
+      const d = document.createElement("div");
+      d.className = "roll-entry" + (entry.crit ? " crit" : entry.fail ? " fail" : "");
+      d.innerHTML = `<span class="muted tiny">${entry.time} · ${esc(entry.who)}</span> <strong>${esc(entry.notation)}</strong> → <span class="roll-total">${entry.total}</span> <span class="muted tiny">${esc(entry.detail || "")}${entry.crit ? " ⭐" : entry.fail ? " 💀" : ""}</span>`;
+      el.appendChild(d);
+    });
+  }
+
+  /* ---------- Sorts & Attaques ---------- */
+
+  function renderSpells(content, pc) {
+    content.innerHTML = `
+      <div class="layout-2col">
+        <div class="panel">
+          <div class="panel-title"><h3>🗡️ Attaques</h3><button class="small primary" id="at-add">+ Ajouter</button></div>
+          <div id="at-list"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title"><h3>✨ Sorts</h3><button class="small primary" id="sp-add">+ Ajouter</button></div>
+          <div class="muted tiny mb" style="margin-bottom:.5rem">Suggestions : ${PRESET_SPELLS.slice(0, 6).map(s => `<button class="small" data-spell="${esc(s.name)}">${esc(s.name)}</button>`).join(" ")}</div>
+          <div id="sp-list"></div>
+        </div>
+      </div>
+    `;
+    const atList = content.querySelector("#at-list");
+    (pc.attacks || []).forEach((at, i) => {
+      const row = document.createElement("div");
+      row.className = "list-item";
+      row.innerHTML = `
+        <div class="grow"><strong>${esc(at.name)}</strong>
+          <div class="tiny muted">${esc(at.bonus || "")} · ${esc(at.damage || "")} ${esc(at.dmgType || "")}</div></div>
+        <button class="small ghost icon" data-up="1">✏️</button>
+        <button class="small ghost icon danger" data-del="1">✕</button>
+      `;
+      row.querySelector("[data-up]").addEventListener("click", () => openAttackEditor(pc, at, i, () => { Store.save(); renderSpells(content, pc); }));
+      row.querySelector("[data-del]").addEventListener("click", () => {
+        pc.attacks.splice(i, 1); Store.save(); renderSpells(content, pc);
+      });
+      atList.appendChild(row);
+    });
+    if (!(pc.attacks || []).length) atList.innerHTML = `<div class="empty">Aucune attaque</div>`;
+    content.querySelector("#at-add").addEventListener("click", () => openAttackEditor(pc, null, -1, () => { Store.save(); renderSpells(content, pc); }));
+
+    const spList = content.querySelector("#sp-list");
+    (pc.spells || []).forEach((sp, i) => {
+      const row = document.createElement("div");
+      row.className = "list-item";
+      row.innerHTML = `
+        <div class="grow"><strong>${esc(sp.name)}</strong> <span class="badge purple">Niv ${sp.level}</span>
+          <div class="tiny muted">${esc(sp.note || "")}</div></div>
+        <button class="small ghost icon danger" data-del="1">✕</button>
+      `;
+      row.querySelector("[data-del]").addEventListener("click", () => {
+        pc.spells.splice(i, 1); Store.save(); renderSpells(content, pc);
+      });
+      spList.appendChild(row);
+    });
+    if (!(pc.spells || []).length) spList.innerHTML = `<div class="empty">Aucun sort</div>`;
+    content.querySelector("#sp-add").addEventListener("click", () => {
+      openModal("Ajouter un sort", `
+        <div class="grid-2">
+          <div class="field"><label>Nom</label><input id="sp-name"></div>
+          <div class="field"><label>Niveau</label><input id="sp-level" type="number" value="1" min="0" max="9"></div>
+        </div>
+        <div class="field mt"><label>Détails</label><textarea id="sp-note" rows="2"></textarea></div>
+      `, (modal) => {
+        const ok = document.createElement("button");
+        ok.className = "primary"; ok.textContent = "Ajouter";
+        ok.addEventListener("click", () => {
+          pc.spells = pc.spells || [];
+          pc.spells.push({
+            name: modal.querySelector("#sp-name").value || "Sort",
+            level: +modal.querySelector("#sp-level").value || 0,
+            note: modal.querySelector("#sp-note").value,
+          });
+          Store.save(); modal.closest(".modal-backdrop").remove(); renderSpells(content, pc);
+        });
+        modal.querySelector(".modal-actions").prepend(ok);
+      });
+    });
+    content.querySelectorAll("[data-spell]").forEach(b => b.addEventListener("click", () => {
+      const s = PRESET_SPELLS.find(x => x.name === b.dataset.spell);
+      if (!s) return;
+      pc.spells = pc.spells || [];
+      if (!pc.spells.some(x => x.name === s.name)) {
+        pc.spells.push({ name: s.name, level: s.level, note: s.note });
+        Store.save(); renderSpells(content, pc);
+      }
+    }));
+  }
+
+  function openAttackEditor(pc, at, index, done) {
+    const base = at || { name: "", bonus: "+0", damage: "1d6", dmgType: "" };
+    openModal(at ? "Modifier l'attaque" : "Nouvelle attaque", `
+      <div class="grid-2">
+        <div class="field"><label>Nom</label><input id="ae-name" value="${esc(base.name)}" placeholder="Épée longue"></div>
+        <div class="field"><label>Bonus (ex +5)</label><input id="ae-bonus" value="${esc(base.bonus)}"></div>
+        <div class="field"><label>Dégâts (ex 1d8+3)</label><input id="ae-damage" value="${esc(base.damage)}"></div>
+        <div class="field"><label>Type de dégâts</label><input id="ae-type" value="${esc(base.dmgType)}" placeholder="tranchant"></div>
+      </div>`, (modal) => {
+      const ok = document.createElement("button");
+      ok.className = "primary"; ok.textContent = "Enregistrer";
+      ok.addEventListener("click", () => {
+        const attack = {
+          name: modal.querySelector("#ae-name").value || "Attaque",
+          bonus: modal.querySelector("#ae-bonus").value,
+          damage: modal.querySelector("#ae-damage").value,
+          dmgType: modal.querySelector("#ae-type").value,
+        };
+        if (index >= 0) pc.attacks[index] = attack;
+        else pc.attacks.push(attack);
+        Store.save(); modal.closest(".modal-backdrop").remove(); done();
+      });
+      modal.querySelector(".modal-actions").prepend(ok);
+    });
+  }
+
+  /* ---------- Éditeur de fiche (modal complet) ---------- */
+
+  function openSheetEditor(pc, done) {
+    openModal(`Fiche — ${esc(pc.name)}`, `
+      <div class="grid-3">
+        <div class="field"><label>Nom</label><input id="fe-name" value="${esc(pc.name)}"></div>
+        <div class="field"><label>Race</label><input id="fe-race" list="fe-races" value="${esc(pc.race)}"><datalist id="fe-races">${RACES.map(r => `<option>${r}</option>`).join("")}</datalist></div>
+        <div class="field"><label>Classe</label><input id="fe-class" list="fe-classes" value="${esc(pc.className)}"><datalist id="fe-classes">${CLASSES.map(r => `<option>${r}</option>`).join("")}</datalist></div>
+        <div class="field"><label>Niveau</label><input id="fe-level" type="number" min="1" max="20" value="${pc.level || 1}"></div>
+        <div class="field"><label>Historique</label><input id="fe-bg" value="${esc(pc.background || "")}"></div>
+        <div class="field"><label>Alignement</label><input id="fe-align" value="${esc(pc.alignment || "")}"></div>
+        <div class="field"><label>PV max</label><input id="fe-hpmax" type="number" min="1" value="${pc.hpMax}"></div>
+        <div class="field"><label>PV actuels</label><input id="fe-hpcur" type="number" min="0" value="${pc.hpCurrent != null ? pc.hpCurrent : pc.hpMax}"></div>
+        <div class="field"><label>CA</label><input id="fe-ac" type="number" min="0" value="${pc.ac}"></div>
+        <div class="field"><label>Vitesse</label><input id="fe-speed" value="${esc(pc.speed || "9 m")}"></div>
+        <div class="field"><label>Bonus init.</label><input id="fe-init" type="number" value="${pc.initMisc || 0}"></div>
+        <div class="field"><label>Icône</label><select id="fe-icon">${ICONS.map(i => `<option ${i === pc.icon ? "selected" : ""}>${i}</option>`).join("")}</select></div>
+      </div>
+      <div class="grid-6 mt">
+        ${ABILITIES.map(a => `<div class="field"><label>${a.short}</label><input type="number" id="fe-ab-${a.key}" value="${pc.abilities[a.key]}"></div>`).join("")}
+      </div>
+      <div class="grid-3 mt">
+        <div class="field"><label>Pièces platine</label><input id="fe-pp" type="number" value="${pc.money.pp}"></div>
+        <div class="field"><label>Pièces or</label><input id="fe-po" type="number" value="${pc.money.po}"></div>
+        <div class="field"><label>Pièces cuivre</label><input id="fe-pc" type="number" value="${pc.money.pc}"></div>
+      </div>
+      <div class="field mt"><label>Équipement</label><textarea id="fe-equipment" rows="3">${esc(pc.equipment)}</textarea></div>
+      <div class="field mt"><label>Traits & capacités</label><textarea id="fe-features" rows="3">${esc(pc.features)}</textarea></div>
+      <div class="row mt"><button class="small" id="fe-roll-stats">🎲 Stats aléatoires (4d6, retirez le plus bas)</button></div>
+    `, (modal) => {
+      modal.querySelector("#fe-roll-stats").addEventListener("click", () => {
+        ABILITIES.forEach(a => {
+          const rolls = [0, 0, 0, 0].map(() => Dice.rollDie(6)).sort((x, y) => y - x);
+          modal.querySelector(`#fe-ab-${a.key}`).value = rolls[0] + rolls[1] + rolls[2];
+        });
+      });
+      const ok = document.createElement("button");
+      ok.className = "primary"; ok.textContent = "Enregistrer";
+      ok.addEventListener("click", () => {
+        const v = id => modal.querySelector(id).value;
+        pc.name = v("#fe-name") || pc.name;
+        pc.race = v("#fe-race"); pc.className = v("#fe-class");
+        pc.level = Math.max(1, Math.min(20, +v("#fe-level") || 1));
+        pc.background = v("#fe-bg"); pc.alignment = v("#fe-align");
+        pc.hpMax = Math.max(1, +v("#fe-hpmax") || 1);
+        pc.hpCurrent = Math.max(0, Math.min(pc.hpMax, +v("#fe-hpcur") || 0));
+        pc.ac = Math.max(0, +v("#fe-ac") || 10);
+        pc.speed = v("#fe-speed"); pc.initMisc = +v("#fe-init") || 0;
+        pc.icon = v("#fe-icon");
+        ABILITIES.forEach(a => { pc.abilities[a.key] = +v(`#fe-ab-${a.key}`) || 10; });
+        pc.money = { pp: +v("#fe-pp") || 0, po: +v("#fe-po") || 0, pc: +v("#fe-pc") || 0 };
+        pc.equipment = v("#fe-equipment"); pc.features = v("#fe-features");
+        if (done) done();
+        modal.closest(".modal-backdrop").remove();
+      });
+      modal.querySelector(".modal-actions").prepend(ok);
+    });
+  }
+
+  return { mount, createCharacter, openSheetEditor };
+})();

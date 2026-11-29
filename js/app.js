@@ -1,0 +1,123 @@
+/* ===== app.js — routeur + accueil ===== */
+"use strict";
+
+(() => {
+  const app = () => document.getElementById("app");
+
+  function route() {
+    const hash = location.hash || "#/";
+    const parts = hash.replace(/^#\//, "").split("/").filter(Boolean);
+    const nav = document.getElementById("topnav");
+    document.querySelectorAll(".modal-backdrop").forEach(m => m.remove());
+
+    if (parts[0] === "dm" && parts[1]) {
+      nav.innerHTML = `<a class="btn small ghost" href="#/">🏠 Accueil</a>`;
+      DM.mount(app(), parts[1], parts[2]);
+    } else if (parts[0] === "player" && parts[1]) {
+      nav.innerHTML = `<a class="btn small ghost" href="#/">🏠 Accueil</a>`;
+      Player.mount(app(), parts[1], { charId: parts[2], tab: parts[3] });
+    } else {
+      nav.innerHTML = "";
+      document.getElementById("topbar-session").innerHTML = "";
+      renderHome();
+    }
+  }
+
+  function renderHome() {
+    const sessions = Store.listSessions();
+    app().innerHTML = `
+      <div class="hero">
+        <h1>🐉 Griffes &amp; Sortilèges</h1>
+        <p class="subtitle">Créez et gérez vos sessions de Donjons &amp; Dragons : cartes tactiques, bestiaire, tracker d'initiative, fiches de personnage et lanceur de dés. Inspiré de Roll20 et AideDND.</p>
+      </div>
+      <div class="mode-cards">
+        <div class="card mode-card">
+          <div class="mc-icon">🎭</div>
+          <h3>Mode Maître du Jeu</h3>
+          <ul>
+            <li>Éditeur de cartes : murs, eau, portes, brouillard de guerre</li>
+            <li>Bestiaire SRD + créatures personnalisées</li>
+            <li>Tracker d'initiative, PV, conditions</li>
+            <li>Notes de session & journal de dés partagé</li>
+          </ul>
+        </div>
+        <div class="card mode-card">
+          <div class="mc-icon">🛡️</div>
+          <h3>Mode Joueur</h3>
+          <ul>
+            <li>Fiche de personnage complète (6 caractéristiques, compétences)</li>
+            <li>Lanceur de dés : avantage, désavantage, notation 2d6+3</li>
+            <li>Vue de la carte avec brouillard, ordre du tour en lecture seule</li>
+            <li>Sorts, attaques, équipement, notes personnelles</li>
+          </ul>
+        </div>
+      </div>
+      <div class="panel" style="max-width:900px;margin:0 auto 2rem">
+        <div class="panel-title">
+          <h3>📜 Vos campagnes</h3>
+          <div class="row">
+            <input id="home-new-name" placeholder="Nom de la campagne" style="width:220px">
+            <button class="primary" id="home-create">+ Nouvelle campagne</button>
+            <button id="home-import">⬆️ Importer</button>
+          </div>
+        </div>
+        <div id="sessions-list"></div>
+        <input type="file" id="home-import-file" accept=".json" class="hidden">
+      </div>
+    `;
+
+    const list = app().querySelector("#sessions-list");
+    if (!sessions.length) {
+      list.innerHTML = `<div class="empty">Aucune campagne. Créez-en une pour commencer votre aventure !</div>`;
+    }
+    sessions.forEach(s => {
+      const item = document.createElement("div");
+      item.className = "list-item";
+      item.innerHTML = `
+        <div class="grow">
+          <strong>${esc(s.name)}</strong>
+          <div class="tiny muted">${s.characters.length} personnage(s) · ${s.maps.length} carte(s) · créée le ${new Date(s.createdAt).toLocaleDateString("fr-FR")}</div>
+        </div>
+        <a class="btn small" href="#/dm/${s.id}">🎭 Ouvrir en MJ</a>
+        <a class="btn small" href="#/player/${s.id}">🛡️ Ouvrir en Joueur</a>
+        <button class="small" data-export="1" title="Exporter (.json)">⬇️</button>
+        <button class="small danger" data-delete="1" title="Supprimer">🗑️</button>
+      `;
+      item.querySelector("[data-export]").addEventListener("click", () => Store.exportSession(s.id));
+      item.querySelector("[data-delete]").addEventListener("click", () => {
+        if (confirm(`Supprimer définitivement « ${s.name} » ?`)) {
+          Store.deleteSession(s.id);
+          renderHome();
+        }
+      });
+      list.appendChild(item);
+    });
+
+    app().querySelector("#home-create").addEventListener("click", () => {
+      const name = app().querySelector("#home-new-name").value.trim() || "Nouvelle campagne";
+      const s = Store.createSession(name);
+      location.hash = `#/dm/${s.id}`;
+    });
+    app().querySelector("#home-new-name").addEventListener("keydown", e => {
+      if (e.key === "Enter") app().querySelector("#home-create").click();
+    });
+
+    const fileInput = app().querySelector("#home-import-file");
+    app().querySelector("#home-import").addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const s = Store.importSession(reader.result);
+        if (s) { toast("Campagne importée !"); renderHome(); }
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  document.getElementById("brand").addEventListener("click", () => { location.hash = "#/"; });
+  window.addEventListener("hashchange", route);
+  window.addEventListener("DOMContentLoaded", route);
+  if (document.readyState !== "loading") route();
+})();
