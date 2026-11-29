@@ -141,6 +141,7 @@ const DM = (() => {
     renderToolbar();
     renderTokenToolbar();
 
+    els.wrap = content.querySelector("#map-wrap");
     els.canvas = content.querySelector("#map-canvas");
     els.fogCanvas = content.querySelector("#fog-canvas");
     els.tokensLayer = content.querySelector("#tokens-layer");
@@ -245,7 +246,7 @@ const DM = (() => {
     tb.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => {
       st.tool = b.dataset.tool;
       tb.querySelectorAll("[data-tool]").forEach(x => x.classList.toggle("active", x.dataset.tool === st.tool));
-      if (els.canvas) els.canvas.style.cursor = st.tool === "select" ? "default" : "crosshair";
+      if (els.wrap) els.wrap.style.cursor = st.tool === "select" ? "default" : "crosshair";
     }));
     container.querySelector("#btn-clear-fog").addEventListener("click", () => {
       map().fog = {}; commit(); redrawFog();
@@ -379,11 +380,13 @@ const DM = (() => {
     });
   }
 
+  /* Écouteurs sur le conteneur #map-wrap : les clics fonctionnent quel que
+     soit l'élément réellement touché (canvas, couche de jetons, brouillard…). */
   function bindCanvasEvents() {
     const m = map();
-    els.canvas.style.cursor = st.tool === "select" ? "default" : "crosshair";
+    els.wrap.style.cursor = st.tool === "select" ? "default" : "crosshair";
 
-    els.canvas.addEventListener("pointerdown", ev => {
+    els.wrap.addEventListener("pointerdown", ev => {
       const rect = els.canvas.getBoundingClientRect();
       const cell = MapView.pixelToCell(ev, rect);
       if (cell.x < 0 || cell.y < 0 || cell.x >= m.cols || cell.y >= m.rows) return;
@@ -397,17 +400,17 @@ const DM = (() => {
       if (st.tool === "select") return;
       st.painting = true;
       paintCell(cell);
-      try { els.canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+      try { els.wrap.setPointerCapture(ev.pointerId); } catch (e) {}
     });
-    els.canvas.addEventListener("pointermove", ev => {
+    els.wrap.addEventListener("pointermove", ev => {
       if (!st.painting) return;
       const rect = els.canvas.getBoundingClientRect();
       paintCell(MapView.pixelToCell(ev, rect));
     });
-    els.canvas.addEventListener("pointerup", () => {
+    els.wrap.addEventListener("pointerup", () => {
       if (st.painting) { st.painting = false; commit(); }
     });
-    els.canvas.addEventListener("contextmenu", ev => ev.preventDefault());
+    els.wrap.addEventListener("contextmenu", ev => ev.preventDefault());
   }
 
   function paintCell(cell) {

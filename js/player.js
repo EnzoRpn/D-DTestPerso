@@ -364,7 +364,7 @@ const Player = (() => {
       content.querySelector("#pl-ping-toggle").classList.toggle("tool-btn", true);
       content.querySelector("#pl-ping-toggle").classList.toggle("active", pingMode);
     });
-    canvas.addEventListener("click", ev => {
+    content.querySelector("#pl-map-wrap").addEventListener("click", ev => {
       if (!pingMode) return;
       const cell = MapView.pixelToCell(ev, canvas.getBoundingClientRect());
       if (cell.x < 0 || cell.y < 0 || cell.x >= m.cols || cell.y >= m.rows) return;
