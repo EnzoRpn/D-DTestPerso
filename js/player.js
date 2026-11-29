@@ -253,7 +253,7 @@ const Player = (() => {
         </div>
         <div class="map-wrap" id="pl-map-wrap">
           <canvas id="pl-map-canvas"></canvas>
-          <div id="pl-tokens-layer" style="position:absolute;inset:0"></div>
+          <div id="pl-tokens-layer" style="position:absolute;inset:0;pointer-events:none"></div>
           <canvas id="pl-fog-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:10"></canvas>
         </div>
         <div class="muted tiny mt">Vue joueur : le brouillard masque les zones que le MJ n'a pas encore révélées.</div>

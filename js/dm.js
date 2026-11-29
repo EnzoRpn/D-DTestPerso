@@ -113,7 +113,7 @@ const DM = (() => {
           <div class="row" id="token-toolbar" style="margin-bottom:.6rem"></div>
           <div class="map-wrap" id="map-wrap">
             <canvas id="map-canvas"></canvas>
-            <div id="tokens-layer" style="position:absolute;inset:0"></div>
+            <div id="tokens-layer" style="position:absolute;inset:0;pointer-events:none"></div>
             <canvas id="fog-canvas" style="position:absolute;inset:0;pointer-events:none;opacity:.5;z-index:10"></canvas>
           </div>
           <div class="muted tiny mt">Peignez le terrain au clic-glisser. Outil 🖐️ Select : déplacez les jetons. Le brouillard apparaît en voile côté MJ et masque tout côté joueur.</div>
