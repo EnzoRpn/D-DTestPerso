@@ -63,6 +63,9 @@ const TERRAIN_TYPES = {
   door: { name: "Porte", color: "#7a4a22" },
   pit: { name: "Fosse", color: "#100c0a" },
   lava: { name: "Lave", color: "#a03010" },
+  arbre: { name: "Arbre", color: "#2e5c2a", solid: true },
+  rocher: { name: "Rocher", color: "#6f6a60", solid: true },
+  escaliers: { name: "Escaliers", color: "#4a4034" },
 };
 
 const CONDITIONS_COLORS = {

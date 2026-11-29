@@ -25,6 +25,260 @@ const MapView = (() => {
 
   function cellKey(x, y) { return x + "," + y; }
 
+  /* ===== Aides de rendu ===== */
+  const isT = (map, x, y, t) => map.terrain[cellKey(x, y)] === t;
+
+  function floorDetail(ctx, map, x, y, px, py, th) {
+    const r = hash2(x, y, 3);
+    const theme = map.theme || "donjon";
+    if (theme === "donjon") {
+      /* dalles de pierre : liseré + fissures rares + mousse */
+      ctx.strokeStyle = "rgba(0,0,0,.22)";
+      ctx.strokeRect(px + .5, py + .5, CELL - 1, CELL - 1);
+      if (r > .9) {
+        ctx.strokeStyle = "rgba(0,0,0,.25)";
+        ctx.beginPath();
+        ctx.moveTo(px + 6 + r * 12, py + 4);
+        ctx.lineTo(px + 10 + r * 10, py + 16);
+        ctx.lineTo(px + 7 + r * 12, py + 28);
+        ctx.stroke();
+      } else if (r < .06) {
+        ctx.fillStyle = "rgba(90,130,70,.20)";
+        ctx.beginPath(); ctx.arc(px + 10 + r * 60, py + 12, 3.2, 0, 7); ctx.fill();
+      }
+    } else if (theme === "plaine") {
+      /* touffes d'herbe + fleurs rares + terre nue */
+      if (r > .55) {
+        ctx.strokeStyle = "rgba(160,220,120,.20)";
+        ctx.beginPath();
+        ctx.moveTo(px + 8, py + 26); ctx.lineTo(px + 10, py + 16);
+        ctx.moveTo(px + 12, py + 27); ctx.lineTo(px + 14, py + 18);
+        ctx.moveTo(px + 16, py + 26); ctx.lineTo(px + 17, py + 17);
+        ctx.stroke();
+      }
+      if (r < .05) {
+        ctx.fillStyle = "#e8d06a90";
+        ctx.beginPath(); ctx.arc(px + 20, py + 12, 2, 0, 7); ctx.fill();
+      } else if (r > .93) {
+        ctx.fillStyle = "rgba(90,70,40,.30)";
+        ctx.beginPath(); ctx.ellipse(px + 17, py + 20, 8, 5, 0, 0, 7); ctx.fill();
+      }
+    } else if (theme === "caverne") {
+      /* aspérités rocheuses + cristaux lumineux rares */
+      if (r > .6) {
+        ctx.strokeStyle = "rgba(255,255,255,.06)";
+        ctx.beginPath();
+        ctx.moveTo(px + 5, py + 10 + r * 10); ctx.lineTo(px + 14, py + 6 + r * 14);
+        ctx.lineTo(px + 24, py + 12 + r * 8);
+        ctx.stroke();
+      }
+      if (r < .04) {
+        ctx.fillStyle = "#9a6ae0aa";
+        ctx.beginPath(); ctx.arc(px + 18, py + 16, 2.4, 0, 7); ctx.fill();
+        ctx.fillStyle = "#9a6ae033";
+        ctx.beginPath(); ctx.arc(px + 18, py + 16, 6, 0, 7); ctx.fill();
+      }
+    } else if (theme === "desert") {
+      /* lignes de dunes + cailloux */
+      if (r > .5) {
+        ctx.strokeStyle = "rgba(255,240,200,.10)";
+        ctx.beginPath();
+        ctx.moveTo(px + 4, py + 12 + r * 12);
+        ctx.quadraticCurveTo(px + 17, py + 8 + r * 12, px + 30, py + 12 + r * 12);
+        ctx.stroke();
+      }
+      if (r < .07) {
+        ctx.fillStyle = "rgba(60,40,20,.35)";
+        ctx.beginPath(); ctx.arc(px + 12, py + 22, 2, 0, 7); ctx.fill();
+      }
+    } else if (theme === "neige") {
+      /* paillettes + congères */
+      if (r > .8) {
+        ctx.fillStyle = "rgba(255,255,255,.35)";
+        ctx.beginPath(); ctx.arc(px + 6 + r * 22, py + 8 + r * 16, 1.2, 0, 7); ctx.fill();
+      }
+      if (r < .08) {
+        ctx.fillStyle = "rgba(255,255,255,.16)";
+        ctx.beginPath(); ctx.ellipse(px + 17, py + 22, 9, 4, 0, 0, 7); ctx.fill();
+      }
+    }
+  }
+
+  function drawWall(ctx, map, x, y, px, py, th) {
+    ctx.fillStyle = th.wall;
+    ctx.fillRect(px, py, CELL, CELL);
+    /* face supérieure plus claire (effet 3D) */
+    ctx.fillStyle = th.wallTop;
+    ctx.fillRect(px + 2, py + 2, CELL - 4, CELL - 11);
+    /* joints de pierres */
+    ctx.strokeStyle = "rgba(0,0,0,.30)";
+    ctx.beginPath();
+    ctx.moveTo(px + 4, py + 12); ctx.lineTo(px + 30, py + 12);
+    ctx.moveTo(px + 12, py + 2); ctx.lineTo(px + 12, py + 12);
+    ctx.moveTo(px + 22, py + 12); ctx.lineTo(px + 22, py + 23);
+    ctx.moveTo(px + 4, py + 23); ctx.lineTo(px + 30, py + 23);
+    ctx.stroke();
+    /* arêtes uniquement côté sol (murs reliés entre eux) */
+    ctx.strokeStyle = "#000000cc";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (!isT(map, x, y - 1, "wall")) { ctx.moveTo(px, py); ctx.lineTo(px + CELL, py); }
+    if (!isT(map, x, y + 1, "wall")) { ctx.moveTo(px, py + CELL); ctx.lineTo(px + CELL, py + CELL); }
+    if (!isT(map, x - 1, y, "wall")) { ctx.moveTo(px, py); ctx.lineTo(px, py + CELL); }
+    if (!isT(map, x + 1, y, "wall")) { ctx.moveTo(px + CELL, py); ctx.lineTo(px + CELL, py + CELL); }
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    /* ombre portée sur le sol en dessous */
+    if (!isT(map, x, y + 1, "wall")) {
+      ctx.fillStyle = "rgba(0,0,0,.28)";
+      ctx.fillRect(px + 2, py + CELL, CELL - 4, 4);
+    }
+  }
+
+  function drawWater(ctx, map, x, y, px, py) {
+    ctx.fillStyle = "#1e4863";
+    ctx.fillRect(px, py, CELL, CELL);
+    /* vaguelettes déterministes */
+    const r = hash2(x, y, 4);
+    ctx.strokeStyle = "rgba(180,220,255,.22)";
+    ctx.beginPath();
+    ctx.moveTo(px + 5, py + 10 + r * 12);
+    ctx.quadraticCurveTo(px + 12, py + 6 + r * 12, px + 19, py + 10 + r * 12);
+    ctx.quadraticCurveTo(px + 26, py + 14 + r * 12, px + 31, py + 9 + r * 12);
+    ctx.stroke();
+    /* écume en bord de rive */
+    ctx.strokeStyle = "rgba(220,240,255,.45)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (!isT(map, x, y - 1, "water")) { ctx.moveTo(px, py + 1.5); ctx.lineTo(px + CELL, py + 1.5); }
+    if (!isT(map, x, y + 1, "water")) { ctx.moveTo(px, py + CELL - 1.5); ctx.lineTo(px + CELL, py + CELL - 1.5); }
+    if (!isT(map, x - 1, y, "water")) { ctx.moveTo(px + 1.5, py); ctx.lineTo(px + 1.5, py + CELL); }
+    if (!isT(map, x + 1, y, "water")) { ctx.moveTo(px + CELL - 1.5, py); ctx.lineTo(px + CELL - 1.5, py + CELL); }
+    ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+
+  function safeGradient(g) {
+    return g && typeof g.addColorStop === "function" ? g : { addColorStop() {} };
+  }
+
+  function drawLava(ctx, x, y, px, py) {
+    const r = hash2(x, y, 5);
+    const g = safeGradient(ctx.createRadialGradient(px + 17, py + 17, 2, px + 17, py + 17, 24));
+    g.addColorStop(0, "#ffc860");
+    g.addColorStop(.45, "#e05818");
+    g.addColorStop(1, "#801808");
+    ctx.fillStyle = g;
+    ctx.fillRect(px, py, CELL, CELL);
+    /* croûtes sombres */
+    ctx.fillStyle = "rgba(40,10,5,.55)";
+    ctx.beginPath(); ctx.ellipse(px + 8 + r * 14, py + 8 + r * 14, 4 + r * 3, 3 + r * 2, r * 3, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(40,10,5,.35)";
+    ctx.beginPath(); ctx.ellipse(px + 24 - r * 10, py + 24 - r * 8, 3, 2, r * 2, 0, 7); ctx.fill();
+  }
+
+  function drawDoor(ctx, px, py) {
+    /* encadrement pierre */
+    ctx.fillStyle = "#3a3226";
+    ctx.fillRect(px + 2, py + 2, CELL - 4, CELL - 4);
+    /* porte en bois à planches */
+    ctx.fillStyle = "#7a4a22";
+    ctx.fillRect(px + 5, py + 4, CELL - 10, CELL - 8);
+    ctx.strokeStyle = "rgba(0,0,0,.40)";
+    ctx.beginPath();
+    for (let i = 1; i < 3; i++) { ctx.moveTo(px + 5 + i * 8, py + 4); ctx.lineTo(px + 5 + i * 8, py + CELL - 4); }
+    ctx.stroke();
+    /* poignée */
+    ctx.fillStyle = "#e8c060";
+    ctx.beginPath(); ctx.arc(px + CELL - 9, py + 17, 1.8, 0, 7); ctx.fill();
+  }
+
+  function drawPit(ctx, px, py) {
+    const g = safeGradient(ctx.createRadialGradient(px + 17, py + 14, 3, px + 17, py + 17, 20));
+    g.addColorStop(0, "#000");
+    g.addColorStop(.8, "#0a0705");
+    g.addColorStop(1, "#241c14");
+    ctx.fillStyle = g;
+    ctx.fillRect(px, py, CELL, CELL);
+    ctx.strokeStyle = "rgba(255,255,255,.08)";
+    ctx.strokeRect(px + 1, py + 1, CELL - 2, CELL - 2);
+  }
+
+  function drawDifficult(ctx, map, x, y, px, py) {
+    const r = hash2(x, y, 6);
+    const theme = map.theme || "donjon";
+    if (theme === "donjon" || theme === "caverne") {
+      /* décombres */
+      ctx.fillStyle = "rgba(0,0,0,.35)";
+      ctx.beginPath();
+      ctx.moveTo(px + 6, py + 26); ctx.lineTo(px + 12, py + 14); ctx.lineTo(px + 17, py + 26);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(px + 16, py + 28); ctx.lineTo(px + 22, py + 18); ctx.lineTo(px + 27, py + 28);
+      ctx.closePath(); ctx.fill();
+    } else {
+      /* ronces/broussailles denses */
+      ctx.strokeStyle = "rgba(255,255,255,.16)";
+      ctx.beginPath();
+      ctx.moveTo(px + 6, py + 26); ctx.lineTo(px + 10, py + 12); ctx.lineTo(px + 14, py + 26);
+      ctx.moveTo(px + 15, py + 27); ctx.lineTo(px + 19, py + 14); ctx.lineTo(px + 23, py + 27);
+      ctx.moveTo(px + 3, py + 20 + r * 6); ctx.lineTo(px + 30, py + 18 + r * 6);
+      ctx.stroke();
+    }
+  }
+
+  function drawTree(ctx, x, y, px, py) {
+    const r = hash2(x, y, 7);
+    /* ombre */
+    ctx.fillStyle = "rgba(0,0,0,.30)";
+    ctx.beginPath(); ctx.ellipse(px + 18, py + 28, 10, 3.5, 0, 0, 7); ctx.fill();
+    /* tronc */
+    ctx.fillStyle = "#5a3a1e";
+    ctx.fillRect(px + 15, py + 16, 4, 12);
+    /* feuillage en 3 boules */
+    ctx.fillStyle = "#1e3d18";
+    ctx.beginPath(); ctx.arc(px + 17, py + 12, 10, 0, 7); ctx.fill();
+    ctx.fillStyle = "#2e5c26";
+    ctx.beginPath(); ctx.arc(px + 13 + r * 4, py + 9, 7, 0, 7); ctx.fill();
+    ctx.fillStyle = "#3f7a32";
+    ctx.beginPath(); ctx.arc(px + 20 - r * 3, py + 8, 5.5, 0, 7); ctx.fill();
+  }
+
+  function drawRock(ctx, x, y, px, py) {
+    const r = hash2(x, y, 8);
+    ctx.fillStyle = "rgba(0,0,0,.30)";
+    ctx.beginPath(); ctx.ellipse(px + 17, py + 27, 11, 3.5, 0, 0, 7); ctx.fill();
+    /* bloc principal */
+    ctx.fillStyle = "#6f6a60";
+    ctx.beginPath();
+    ctx.moveTo(px + 5, py + 26);
+    ctx.lineTo(px + 8 + r * 3, py + 10);
+    ctx.lineTo(px + 18, py + 5 + r * 3);
+    ctx.lineTo(px + 28, py + 13);
+    ctx.lineTo(px + 29, py + 26);
+    ctx.closePath(); ctx.fill();
+    /* facette éclairée */
+    ctx.fillStyle = "#8f8a7c";
+    ctx.beginPath();
+    ctx.moveTo(px + 9 + r * 2, py + 12);
+    ctx.lineTo(px + 18, py + 6);
+    ctx.lineTo(px + 20, py + 16);
+    ctx.lineTo(px + 11, py + 18);
+    ctx.closePath(); ctx.fill();
+  }
+
+  function drawStairs(ctx, px, py) {
+    /* marches horizontales alternées + rampe sombre */
+    ctx.fillStyle = "#4a4034";
+    ctx.fillRect(px, py, CELL, CELL);
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = i % 2 === 0 ? "#6a5f4e" : "#3a3226";
+      ctx.fillRect(px + 3, py + 3 + i * 7, CELL - 6, 5);
+      ctx.fillStyle = "rgba(0,0,0,.35)";
+      ctx.fillRect(px + 3, py + 7 + i * 7, CELL - 6, 1.5);
+    }
+  }
+
   /* Rendu du terrain sur un canvas, avec thème + texture procédurale */
   function drawTerrain(canvas, map, opts) {
     const th = theme(map);
@@ -38,62 +292,36 @@ const MapView = (() => {
       for (let x = 0; x < map.cols; x++) {
         const px = x * CELL, py = y * CELL;
         const t = map.terrain[cellKey(x, y)];
-        /* Sol : léger damier + bruit déterministe */
+        /* Sol de base : damier léger + bruit déterministe */
         ctx.fillStyle = hash2(x, y, 1) > .5 ? th.floor : th.floor2;
         ctx.fillRect(px, py, CELL, CELL);
         ctx.fillStyle = "rgba(0,0,0," + (hash2(x, y, 2) * 0.08).toFixed(3) + ")";
         ctx.fillRect(px, py, CELL, CELL);
-        if (!t) {
-          /* Petites variations de sol selon le thème */
-          const r = hash2(x, y, 3);
-          if (map.theme === "plaine" || map.theme === "desert") {
-            if (r > .82) { ctx.strokeStyle = "rgba(255,255,255,.07)"; ctx.beginPath(); ctx.moveTo(px + 10, py + 26); ctx.lineTo(px + 14, py + 14); ctx.lineTo(px + 18, py + 26); ctx.stroke(); }
-          } else if (map.theme === "neige") {
-            if (r > .88) { ctx.fillStyle = "rgba(255,255,255,.10)"; ctx.beginPath(); ctx.arc(px + 8 + r * 18, py + 10 + r * 12, 2, 0, 7); ctx.fill(); }
-          } else {
-            if (r > .9) { ctx.fillStyle = "rgba(255,255,255,.04)"; ctx.fillRect(px + (r * 20) % (CELL - 8), py + (r * 30) % (CELL - 8), 4, 4); }
-          }
-        }
-        if (t && TERRAIN_TYPES[t]) {
-          if (t === "wall") {
-            ctx.fillStyle = th.wall;
-            ctx.fillRect(px, py, CELL, CELL);
-            ctx.fillStyle = th.wallTop;
-            ctx.fillRect(px + 2, py + 2, CELL - 4, CELL - 10);
-            ctx.strokeStyle = "#000000aa";
-            ctx.strokeRect(px + .5, py + .5, CELL - 1, CELL - 1);
-          } else if (t === "water") {
-            ctx.fillStyle = "#2c5a7a";
-            ctx.fillRect(px, py, CELL, CELL);
-            ctx.fillStyle = "#ffffff18";
-            ctx.fillRect(px + 4, py + CELL / 2 - 2 + (hash2(x, y, 4) > .5 ? 0 : 6), CELL - 8, 3);
-          } else if (t === "lava") {
-            const g = hash2(x, y, 5);
-            ctx.fillStyle = g > .5 ? "#a03010" : "#b03c14";
-            ctx.fillRect(px, py, CELL, CELL);
-            ctx.fillStyle = "#ffb04040";
-            ctx.beginPath(); ctx.arc(px + 8 + g * 18, py + 8 + g * 14, 4, 0, 7); ctx.fill();
-          } else {
-            ctx.fillStyle = TERRAIN_TYPES[t].color;
-            ctx.fillRect(px, py, CELL, CELL);
-            if (t === "door") {
-              ctx.fillStyle = "#00000066";
-              ctx.fillRect(px + CELL / 2 - 3, py + 3, 6, CELL - 6);
-            }
-            if (t === "difficult") {
-              ctx.strokeStyle = "rgba(255,255,255,.10)";
-              ctx.beginPath();
-              ctx.moveTo(px + 8, py + 26); ctx.lineTo(px + 12, py + 12); ctx.lineTo(px + 16, py + 26);
-              ctx.moveTo(px + 18, py + 28); ctx.lineTo(px + 22, py + 14); ctx.lineTo(px + 26, py + 28);
-              ctx.stroke();
-            }
-          }
+        if (!t) floorDetail(ctx, map, x, y, px, py, th);
+        if (t === "wall") drawWall(ctx, map, x, y, px, py, th);
+        else if (t === "water") drawWater(ctx, map, x, y, px, py);
+        else if (t === "lava") drawLava(ctx, x, y, px, py);
+        else if (t === "door") drawDoor(px, py);
+        else if (t === "pit") drawPit(px, py);
+        else if (t === "difficult") drawDifficult(ctx, map, x, y, px, py);
+        else if (t === "arbre") drawTree(ctx, x, y, px, py);
+        else if (t === "rocher") drawRock(ctx, x, y, px, py);
+        else if (t === "escaliers") drawStairs(px, py);
+        else if (t) {
+          ctx.fillStyle = TERRAIN_TYPES[t].color;
+          ctx.fillRect(px, py, CELL, CELL);
         }
         /* Grille */
         ctx.strokeStyle = th.grid;
         ctx.strokeRect(px + .5, py + .5, CELL, CELL);
       }
     }
+    /* Vignette : assombrit doucement les bords de la carte */
+    const vg = safeGradient(ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .45, w / 2, h / 2, Math.max(w, h) * .75));
+    vg.addColorStop(0, "rgba(0,0,0,0)");
+    vg.addColorStop(1, "rgba(0,0,0,.38)");
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, w, h);
     return { CELL };
   }
 

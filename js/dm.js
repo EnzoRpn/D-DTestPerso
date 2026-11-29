@@ -238,6 +238,7 @@ const DM = (() => {
     const tools = [
       ["select", "🖐️ Select"], ["ping", "📍 Ping"], ["wall", "🧱 Mur"], ["floor", "⬜ Sol"], ["water", "🌊 Eau"],
       ["difficult", "🌿 Difficile"], ["door", "🚪 Porte"], ["pit", "🕳️ Fosse"], ["lava", "🌋 Lave"],
+      ["arbre", "🌳 Arbre"], ["rocher", "🪨 Rocher"], ["escaliers", "🪜 Escaliers"],
       ["erase", "🧹 Effacer"], ["fog", "🌫️ Brouillard"], ["unfog", "💡 Révéler"],
     ];
     tb.innerHTML = tools.map(([id, label]) =>
