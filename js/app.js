@@ -7,6 +7,21 @@
   const versionEl = document.getElementById("app-version");
   if (versionEl) console.log("Griffes & Sortilèges " + versionEl.textContent + " — si ce log n'apparaît pas ou si le badge manque dans la barre du haut, vous êtes sur une ancienne copie (Ctrl+F5 ou re-cloner).");
 
+  const helpBtn = document.getElementById("btn-help");
+  if (helpBtn) helpBtn.addEventListener("click", openHelp);
+
+  function openHelp() {
+    openModal("❓ Aide & raccourcis", `
+      <div class="help-row"><span>Quitter un mode (placement, outil, ping…)</span><span><kbd>Échap</kbd></span></div>
+      <div class="help-row"><span>Annuler la dernière retouche de carte</span><span><kbd>Ctrl</kbd> + <kbd>Z</kbd></span></div>
+      <div class="help-row"><span>Effacer le terrain sous le curseur</span><span><kbd>Clic droit</kbd></span></div>
+      <div class="help-row"><span>Peindre / déplacer au clic-glisser</span><span><kbd>Clic gauche</kbd></span></div>
+      <div class="help-row"><span>Mesurer une distance sur la carte</span><span>outil 📏 Mesure</span></div>
+      <div class="help-row"><span>Valider un champ / créer une campagne</span><span><kbd>Entrée</kbd></span></div>
+      <p class="muted tiny mt">Vos données sont enregistrées automatiquement dans ce navigateur (localStorage). Utilisez ⬇️ Exporter pour les sauvegarder ou les partager.</p>
+    `);
+  }
+
   function route() {
     const hash = location.hash || "#/";
     const parts = hash.replace(/^#\//, "").split("/").filter(Boolean);
@@ -30,9 +45,25 @@
   function renderHome() {
     const sessions = Store.listSessions();
     app().innerHTML = `
-      <div class="hero">
-        <h1>🐉 Griffes &amp; Sortilèges</h1>
-        <p class="subtitle">Créez et gérez vos sessions de Donjons &amp; Dragons : cartes tactiques, bestiaire, tracker d'initiative, fiches de personnage et lanceur de dés. Inspiré de Roll20 et AideDND.</p>
+      <div class="hero hero-banner">
+        <div class="hero-content">
+          <span class="hero-kicker">⚔️ Outil de table virtuel</span>
+          <h1>Griffes &amp; Sortilèges</h1>
+          <p class="subtitle">Créez et gérez vos sessions de Donjons &amp; Dragons : cartes tactiques, bestiaire, tracker d'initiative, fiches de personnage et lanceur de dés. Inspiré de Roll20 et AideDND.</p>
+          <div class="row hero-cta">
+            <button class="primary" id="hero-create">⚔️ Créer une campagne</button>
+            <a class="btn" href="#campaigns">📜 Voir mes campagnes</a>
+          </div>
+          <div class="hero-chips">
+            <span class="hero-chip">🗺️ Éditeur de cartes</span>
+            <span class="hero-chip">🐉 Bestiaire SRD</span>
+            <span class="hero-chip">🎲 Lanceur de dés</span>
+            <span class="hero-chip">🌫️ Brouillard de guerre</span>
+            <span class="hero-chip">📡 Pings MJ &amp; joueurs</span>
+            <span class="hero-chip">🛡️ Armes &amp; armures SRD</span>
+            <span class="hero-chip">👤 Comptes locaux</span>
+          </div>
+        </div>
       </div>
       <div class="mode-cards">
         <div class="card mode-card">
@@ -58,7 +89,7 @@
           </ul>
         </div>
       </div>
-      <div class="panel" style="max-width:900px;margin:0 auto 2rem">
+      <div class="panel" id="campaigns" style="max-width:900px;margin:0 auto 2rem">
         <div class="panel-title">
           <h3>📜 Vos campagnes</h3>
           <div class="row">
@@ -69,6 +100,11 @@
         </div>
         <div id="sessions-list"></div>
         <input type="file" id="home-import-file" accept=".json" class="hidden">
+      </div>
+      <div class="app-footer">
+        🐉 Griffes &amp; Sortilèges — v4.0 · Icônes de jeu par
+        <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0) ·
+        Illustration d'accueil générée par IA · Règles inspirées du SRD 5.1 (CC BY 4.0)
       </div>
     `;
 
@@ -100,6 +136,11 @@
       list.appendChild(item);
     });
 
+    app().querySelector("#hero-create").addEventListener("click", () => {
+      const input = app().querySelector("#home-new-name");
+      app().querySelector("#campaigns").scrollIntoView({ behavior: "smooth", block: "center" });
+      input.focus();
+    });
     app().querySelector("#home-create").addEventListener("click", () => {
       const name = app().querySelector("#home-new-name").value.trim() || "Nouvelle campagne";
       const s = Store.createSession(name);

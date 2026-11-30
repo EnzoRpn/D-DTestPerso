@@ -61,6 +61,14 @@ python3 -m http.server 0
 
 Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https://game-icons.net/) sous licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) — voir `assets/icons/LICENSE.md`. Les textures de terrain sont générées procéduralement (aucune image externe requise).
 
+## Interface & design
+
+- **Bannière d'accueil illustrée** (visuel généré par IA, table de MJ vue de dessus) avec titre doré en dégradé, animations d'entrée douces et chips de fonctionnalités.
+- **Direction artistique fantasy** : panneaux au liseré doré, boutons en relief avec états de survol, jetons avec halo lumineux (sélection pulsante), initiative qui « respire », journal de dés animé, modales avec flou d'arrière-plan et zoom d'entrée, toasts glissants, barres de défilement et sélection de texte à thème.
+- **Accessibilité** : focus visible au clavier, respect de `prefers-reduced-motion` (toutes les animations sont désactivées si l'utilisateur le demande), libellés ARIA sur les boutons icônes.
+- **Aide intégrée** : bouton ❓ dans la barre du haut (raccourcis clavier et rappels).
+- Favicon dragon, pied de page avec crédits.
+
 ## Vérifier sa version
 
 Un badge de version (ex. **v3.1**) est affiché en haut à droite de l'application. S'il n'apparaît pas, vous exécutez une ancienne copie : faites **Ctrl+F5** (vide le cache), ou re-clonnez le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
