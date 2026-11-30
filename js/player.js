@@ -334,10 +334,12 @@ const Player = (() => {
           <span class="muted tiny" id="pl-ping-hint">${pingMode ? "Cliquez sur la carte pour placer un ping…" : ""}</span>
         </div>
         <div class="map-wrap" id="pl-map-wrap">
-          <canvas id="pl-map-canvas"></canvas>
-          <div id="pl-tokens-layer" style="position:absolute;inset:0;pointer-events:none"></div>
-          <canvas id="pl-fog-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:10"></canvas>
-          <div id="pl-pings-layer" style="position:absolute;inset:0;pointer-events:none;z-index:12"></div>
+          <div id="pl-map-stage" style="position:relative;pointer-events:none">
+            <canvas id="pl-map-canvas"></canvas>
+            <div id="pl-tokens-layer" style="position:absolute;inset:0;pointer-events:none"></div>
+            <canvas id="pl-fog-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:10"></canvas>
+            <div id="pl-pings-layer" style="position:absolute;inset:0;pointer-events:none;z-index:12"></div>
+          </div>
         </div>
         <div class="muted tiny mt">Vue joueur : le brouillard masque les zones que le MJ n'a pas encore révélées. Les PV s'affichent au-dessus de votre jeton.</div>
         ${session.combat.active ? renderCombatOverview() : ""}
@@ -357,6 +359,9 @@ const Player = (() => {
     MapView.renderPings(pingsLayer, session, m);
     content.querySelector("#pl-recenter").addEventListener("click", () => {
       content.querySelector("#pl-map-wrap").scrollIntoView({ block: "center" });
+    });
+    MapView.setTextureReadyCallback(() => {
+      MapView.drawTerrain(canvas, m);
     });
     content.querySelector("#pl-ping-toggle").addEventListener("click", () => {
       pingMode = !pingMode;

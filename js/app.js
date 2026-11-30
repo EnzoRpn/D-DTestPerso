@@ -102,7 +102,7 @@
         <input type="file" id="home-import-file" accept=".json" class="hidden">
       </div>
       <div class="app-footer">
-        🐉 Griffes &amp; Sortilèges — v4.0 · Icônes de jeu par
+        🐉 Griffes &amp; Sortilèges — v5.0 · Icônes de jeu par
         <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0) ·
         Illustration d'accueil générée par IA · Règles inspirées du SRD 5.1 (CC BY 4.0)
       </div>

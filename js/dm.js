@@ -111,6 +111,7 @@ const DM = (() => {
             <div class="row">
               <button class="small" id="btn-rename-map" title="Renommer">✏️</button>
               <button class="small" id="btn-resize-map" title="Redimensionner">📐</button>
+              <button class="small" id="btn-fullscreen" title="Plein écran (afficher la table)">⛶️</button>
               <button class="small danger" id="btn-del-map" title="Supprimer">🗑️</button>
             </div>
           </div>
@@ -129,10 +130,12 @@ const DM = (() => {
           <div class="row" id="toolbar" style="margin-bottom:.6rem"></div>
           <div class="row" id="token-toolbar" style="margin-bottom:.6rem"></div>
           <div class="map-wrap" id="map-wrap">
-            <canvas id="map-canvas"></canvas>
-            <div id="tokens-layer" style="position:absolute;inset:0;pointer-events:none"></div>
-            <canvas id="fog-canvas" style="position:absolute;inset:0;pointer-events:none;opacity:.5;z-index:10"></canvas>
-            <div id="pings-layer" style="position:absolute;inset:0;pointer-events:none;z-index:12"></div>
+            <div id="map-stage" style="position:relative;pointer-events:none">
+              <canvas id="map-canvas"></canvas>
+              <div id="tokens-layer" style="position:absolute;inset:0;pointer-events:none"></div>
+              <canvas id="fog-canvas" style="position:absolute;inset:0;pointer-events:none;opacity:.5;z-index:10"></canvas>
+              <div id="pings-layer" style="position:absolute;inset:0;pointer-events:none;z-index:12"></div>
+            </div>
           </div>
           <div class="muted tiny mt">Peignez le terrain au clic-glisser (taille de pinceau réglable, <b>clic droit = effacer</b>, <b>Ctrl+Z</b> pour annuler). Outil 🖐️ Select : déplacez les jetons. Outil 📏 Mesure : distance entre deux points (cases, mètres, pieds). Outil 📍 Ping : signalez un point (visible par tous). Le brouillard apparaît en voile côté MJ et masque tout côté joueur.</div>
         </div>
@@ -159,6 +162,9 @@ const DM = (() => {
     content.querySelector("#map-monster-hp").addEventListener("change", e => {
       session.showMonsterHp = e.target.checked; commit(); redraw();
     });
+
+    MapView.setTextureReadyCallback(redraw);
+    content.querySelector("#btn-fullscreen").addEventListener("click", toggleFullscreen);
 
     redraw();
     bindCanvasEvents();
@@ -416,6 +422,17 @@ const DM = (() => {
       });
       modal.querySelector(".modal-actions").prepend(ok);
     });
+  }
+
+  function toggleFullscreen() {
+    if (!els.wrap) return;
+    try {
+      if (document.fullscreenElement) {
+        document.exitFullscreen();
+      } else if (els.wrap.requestFullscreen) {
+        els.wrap.requestFullscreen().catch(() => {});
+      }
+    } catch (e) {}
   }
 
   function redraw() {
@@ -803,8 +820,11 @@ const DM = (() => {
       const isCustom = session.bestiary.some(b => b.id === mon.id);
       const item = document.createElement("div");
       item.className = "list-item" + (mon.id === st.selectedMonsterId ? " selected" : "");
+      const portrait = hasMonsterPortrait(mon.id)
+        ? `<img class="bestiary-thumb" src="assets/monsters/${esc(mon.id)}.jpg" alt="">`
+        : `<span style="font-size:1.2rem">${mon.icon}</span>`;
       item.innerHTML = `
-        <span style="font-size:1.2rem">${mon.icon}</span>
+        ${portrait}
         <div class="grow ellip">${esc(mon.name)}<div class="tiny muted">${esc(mon.type || "")} · ${mon.hp} PV · CA ${mon.ac}</div></div>
         <span class="badge">FP ${mon.cr}</span>
         ${isCustom ? '<button class="small icon danger" data-del="1" title="Supprimer">🗑️</button>' : ""}
@@ -830,7 +850,10 @@ const DM = (() => {
       box.innerHTML = `<div class="empty">Sélectionnez une créature pour voir sa fiche complète (stats, actions, capacités).</div>`;
       return;
     }
+    const bigPortrait = hasMonsterPortrait(mon.id)
+      ? `<img class="monster-hero" src="assets/monsters/${esc(mon.id)}.jpg" alt="${esc(mon.name)}">` : "";
     box.innerHTML = `
+      ${bigPortrait}
       <div class="row-between">
         <h2>${mon.icon} ${esc(mon.name)}</h2>
         <span class="badge gold">FP ${mon.cr} · ${mon.xp} XP</span>
@@ -867,7 +890,8 @@ const DM = (() => {
     box.querySelector("#mon-place").addEventListener("click", () => {
       st.pending = {
         kind: "monster", monsterId: mon.id, name: mon.name,
-        hp: mon.hp, maxHp: mon.hp, ac: mon.ac, icon: mon.icon, color: mon.color,
+        hp: mon.hp, maxHp: mon.hp, ac: mon.ac,
+        icon: hasMonsterPortrait(mon.id) ? "portrait:" + mon.id : mon.icon, color: mon.color,
         size: mon.size === "G" ? 2 : mon.size === "P" ? 0.7 : 1,
         showHp: false, prop: false,
       };

@@ -7,11 +7,11 @@ const MapView = (() => {
 
   /* Thèmes visuels des cartes (textures procédurales) */
   const THEMES = {
-    donjon: { name: "🏰 Donjon", floor: "#26201a", floor2: "#2b241c", wall: "#5a4a38", wallTop: "#75604a", grid: "rgba(217,164,65,.09)" },
-    plaine: { name: "🌿 Plaine", floor: "#2f4a26", floor2: "#365429", wall: "#4a3a26", wallTop: "#5d4b32", grid: "rgba(255,255,255,.05)" },
-    caverne: { name: "🕸️ Caverne", floor: "#1d1a22", floor2: "#232030", wall: "#3a3444", wallTop: "#4c4458", grid: "rgba(160,140,200,.07)" },
-    desert: { name: "🏜️ Désert", floor: "#6b5a34", floor2: "#776438", wall: "#8a7040", wallTop: "#a08652", grid: "rgba(255,255,255,.06)" },
-    neige: { name: "❄️ Neige", floor: "#3a4250", floor2: "#424b5a", wall: "#5a6474", wallTop: "#707c8c", grid: "rgba(255,255,255,.08)" },
+    donjon: { name: "🏰 Donjon", floor: "#26201a", floor2: "#2b241c", wall: "#5a4a38", wallTop: "#75604a", grid: "rgba(217,164,65,.09)", tex: "tex-donjon" },
+    plaine: { name: "🌿 Plaine", floor: "#2f4a26", floor2: "#365429", wall: "#4a3a26", wallTop: "#5d4b32", grid: "rgba(255,255,255,.05)", tex: "tex-plaine" },
+    caverne: { name: "🕸️ Caverne", floor: "#1d1a22", floor2: "#232030", wall: "#3a3444", wallTop: "#4c4458", grid: "rgba(160,140,200,.07)", tex: "tex-caverne" },
+    desert: { name: "🏜️ Désert", floor: "#6b5a34", floor2: "#776438", wall: "#8a7040", wallTop: "#a08652", grid: "rgba(255,255,255,.06)", tex: "tex-desert" },
+    neige: { name: "❄️ Neige", floor: "#3a4250", floor2: "#424b5a", wall: "#5a6474", wallTop: "#707c8c", grid: "rgba(255,255,255,.08)", tex: "tex-neige" },
   };
 
   function theme(map) { return THEMES[(map && map.theme) || "donjon"] || THEMES.donjon; }
@@ -280,6 +280,23 @@ const MapView = (() => {
   }
 
   /* Rendu du terrain sur un canvas, avec thème + texture procédurale */
+  const texCache = {};
+  let onTextureReady = null;
+
+  function themeTexture(th) {
+    if (!th.tex) return null;
+    if (texCache[th.tex] !== undefined) return texCache[th.tex];
+    const img = new Image();
+    texCache[th.tex] = null;
+    img.onload = () => {
+      texCache[th.tex] = img;
+      if (typeof onTextureReady === "function") onTextureReady();
+    };
+    img.onerror = () => { texCache[th.tex] = null; };
+    img.src = "assets/textures/" + th.tex + ".jpg";
+    return null;
+  }
+
   function drawTerrain(canvas, map, opts) {
     const th = theme(map);
     const ctx = canvas.getContext("2d");
@@ -288,16 +305,33 @@ const MapView = (() => {
     ctx.fillStyle = "#14100c";
     ctx.fillRect(0, 0, w, h);
 
+    let pattern = null;
+    if (th.tex) {
+      const cached = texCache[th.tex];
+      if (cached) {
+        pattern = typeof ctx.createPattern === "function" ? ctx.createPattern(cached, "repeat") : null;
+      } else {
+        themeTexture(th);
+      }
+    }
+
+    /* Sol de base : texture répétée si disponible (un seul remplissage), sinon damier + bruit */
+    if (pattern) {
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, w, h);
+    }
+
     for (let y = 0; y < map.rows; y++) {
       for (let x = 0; x < map.cols; x++) {
         const px = x * CELL, py = y * CELL;
         const t = map.terrain[cellKey(x, y)];
-        /* Sol de base : damier léger + bruit déterministe */
-        ctx.fillStyle = hash2(x, y, 1) > .5 ? th.floor : th.floor2;
-        ctx.fillRect(px, py, CELL, CELL);
-        ctx.fillStyle = "rgba(0,0,0," + (hash2(x, y, 2) * 0.08).toFixed(3) + ")";
-        ctx.fillRect(px, py, CELL, CELL);
-        if (!t) floorDetail(ctx, map, x, y, px, py, th);
+        if (!pattern) {
+          ctx.fillStyle = hash2(x, y, 1) > .5 ? th.floor : th.floor2;
+          ctx.fillRect(px, py, CELL, CELL);
+          ctx.fillStyle = "rgba(0,0,0," + (hash2(x, y, 2) * 0.08).toFixed(3) + ")";
+          ctx.fillRect(px, py, CELL, CELL);
+          if (!t) floorDetail(ctx, map, x, y, px, py, th);
+        }
         if (t === "wall") drawWall(ctx, map, x, y, px, py, th);
         else if (t === "water") drawWater(ctx, map, x, y, px, py);
         else if (t === "lava") drawLava(ctx, x, y, px, py);
@@ -415,5 +449,7 @@ const MapView = (() => {
     };
   }
 
-  return { CELL, PING_MS, THEMES, theme, cellKey, hash2, drawTerrain, drawFogLayer, renderTokens, shouldShowHp, addPing, renderPings, pixelToCell };
+  function setTextureReadyCallback(fn) { onTextureReady = fn; }
+
+  return { CELL, PING_MS, THEMES, theme, cellKey, hash2, drawTerrain, drawFogLayer, renderTokens, shouldShowHp, addPing, renderPings, pixelToCell, setTextureReadyCallback };
 })();

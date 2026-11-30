@@ -61,6 +61,12 @@ python3 -m http.server 0
 
 Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https://game-icons.net/) sous licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) — voir `assets/icons/LICENSE.md`. Les textures de terrain sont générées procéduralement (aucune image externe requise).
 
+## Illustrations générées (v5.0)
+
+- **15 portraits de monstres** peints (gobelin, orc, kobold, squelette, zombie, loup, ogre, troll, liche, dragon jeune, araignée, mimique, bandit, clerc ogre, golem) : vignettes dans le bestiaire, grand portrait dans la fiche, et **jeton photo sur la carte** au placement. Générés par IA, libres d'usage.
+- **5 textures de sol par thème** (donjon, plaine, caverne, désert, neige) appliquées en motif répété sous la grille ; fallback procédural si l'image n'est pas chargée.
+- **Mode plein écran** : bouton ⛶ dans la barre de la carte (côté MJ) pour afficher la table en plein écran ; Échap pour sortir.
+
 ## Interface & design
 
 - **Bannière d'accueil illustrée** (visuel généré par IA, table de MJ vue de dessus) avec titre doré en dégradé, animations d'entrée douces et chips de fonctionnalités.

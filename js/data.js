@@ -352,6 +352,16 @@ const ASSET_ICONS = {
 };
 
 /* Décor & obstacles à poser sur la carte (sans PV) */
+const MONSTER_PORTRAITS = [
+  "m-gobelin", "m-orc", "m-kobold", "m-squelette", "m-zombie", "m-loup", "m-ogre",
+  "m-troll", "m-liche", "m-dragon-jeune", "m-araignee", "m-mimique", "m-bandit",
+  "m-clerc-ogre", "m-golem",
+];
+
+function hasMonsterPortrait(id) {
+  return MONSTER_PORTRAITS.includes(id);
+}
+
 const ASSET_PROPS = [
   { id: "arbre", name: "Arbre", icon: "arbre", size: 1, color: "#2e5c2a" },
   { id: "buisson", name: "Buisson", icon: "buisson", size: 0.7, color: "#3a6a34" },
@@ -381,8 +391,15 @@ function iconPickerHTML(id, selected) {
 
 /* Rendu du contenu d'un jeton : emoji ou image SVG locale */
 function tokenIconHTML(tk) {
-  if (String(tk.icon || "").startsWith("asset:")) {
-    const key = tk.icon.slice(6);
+  const ic = String(tk.icon || "");
+  if (ic.startsWith("portrait:")) {
+    const id = ic.slice(9);
+    if (hasMonsterPortrait(id)) {
+      return `<img class="token-img token-portrait" src="assets/monsters/${esc(id)}.jpg" alt="${esc(id)}">`;
+    }
+  }
+  if (ic.startsWith("asset:")) {
+    const key = ic.slice(6);
     const file = ASSET_ICONS[key];
     if (file) return `<img class="token-img" src="assets/icons/${esc(file)}.svg" alt="${esc(key)}">`;
   }
