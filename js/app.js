@@ -4,6 +4,9 @@
 (() => {
   const app = () => document.getElementById("app");
 
+  const versionEl = document.getElementById("app-version");
+  if (versionEl) console.log("Griffes & Sortilèges " + versionEl.textContent + " — si ce log n'apparaît pas ou si le badge manque dans la barre du haut, vous êtes sur une ancienne copie (Ctrl+F5 ou re-cloner).");
+
   function route() {
     const hash = location.hash || "#/";
     const parts = hash.replace(/^#\//, "").split("/").filter(Boolean);

@@ -14,6 +14,7 @@ const DM = (() => {
     brush: 1,
     undoStack: [],
     rulerA: null,
+    lastPlaced: null,
     escBound: false,
     bestiaryFilter: "",
     selectedMonsterId: null,
@@ -483,6 +484,14 @@ const DM = (() => {
       if (st.painting) { st.painting = false; commit(); }
     });
     els.wrap.addEventListener("pointerleave", () => { if (st.pending) hideGhost(); });
+    els.wrap.addEventListener("click", ev => {
+      if (!st.pending) return;
+      if (st.lastPlaced && Date.now() - st.lastPlaced.t < 600) return;
+      const rect = els.canvas.getBoundingClientRect();
+      const cell = MapView.pixelToCell(ev, rect);
+      if (!inMap(cell)) return;
+      placePending(cell);
+    });
     els.wrap.addEventListener("contextmenu", ev => {
       ev.preventDefault();
       if (st.pending || st.tool === "select" || st.tool === "ping" || st.tool === "ruler") return;
@@ -640,6 +649,7 @@ const DM = (() => {
     };
     session.tokens.push(tok);
     st.selectedTokenId = tok.id;
+    st.lastPlaced = { x: cell.x, y: cell.y, t: Date.now() };
     commit(); updatePendingLabel(); redraw(); renderInspector();
   }
 

@@ -61,6 +61,10 @@ python3 -m http.server 0
 
 Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https://game-icons.net/) sous licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) — voir `assets/icons/LICENSE.md`. Les textures de terrain sont générées procéduralement (aucune image externe requise).
 
+## Vérifier sa version
+
+Un badge de version (ex. **v3.1**) est affiché en haut à droite de l'application. S'il n'apparaît pas, vous exécutez une ancienne copie : faites **Ctrl+F5** (vide le cache), ou re-clonnez le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+
 ## Limites connues
 
 - Le multijoueur en temps réel (plusieurs appareils) nécessiterait un backend ; la version actuelle est pensée pour une table partageant un écran ou un navigateur, avec export/import pour le partage hors-ligne.
