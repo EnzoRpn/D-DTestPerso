@@ -590,6 +590,7 @@ ${listIconHTML(pc, "🧝")}
         </div>
         <div class="row" style="margin-bottom:.5rem">
           <button class="small" id="pl-ping-toggle">📍 Signaler un point (ping)</button>
+          <button class="small" id="pl-voice" title="Vocal de table (expérimental) — audio pair-à-pair">🎙️ Vocal</button>
           <span class="muted tiny" id="pl-ping-hint">${pingMode ? "Cliquez sur la carte pour placer un ping…" : ""}</span>
         </div>
         <div class="map-wrap" id="pl-map-wrap">
@@ -621,8 +622,15 @@ ${listIconHTML(pc, "🧝")}
       selectedId: session.tokens.find(t => t.characterId === pc.id)?.id,
     });
     MapView.renderPings(pingsLayer, session, m);
+    MapView.setPingNotifyCallback(p => {
+      if (p.who !== pc.name) {
+        if (window.Sound) Sound.ping();
+        toast("📍 " + p.who + " signale un point sur la carte");
+      }
+    });
     MapView.renderWeather(content.querySelector("#pl-weather-layer"), m);
     if (window.Sound) Sound.setAmbience(m.theme, m.weather, "pl:" + session.id);
+    updateSpatial(m, pc);
     content.querySelector("#pl-recenter").addEventListener("click", () => {
       content.querySelector("#pl-map-wrap").scrollIntoView({ block: "center" });
     });
@@ -634,6 +642,18 @@ ${listIconHTML(pc, "🧝")}
       MapView.drawTerrain(canvas, m);
       if (m.light) MapView.renderLighting(lightCanvas, m, session.tokens);
     });
+    const vBtn = content.querySelector("#pl-voice");
+    if (vBtn && window.Voice) {
+      const label = () => {
+        const n = Voice.peerNames().length;
+        vBtn.textContent = Voice.isJoined() ? (Voice.isMuted() ? "🔇 Micro coupé (" + n + ")" : "🎙️ Vocal (" + n + ")") : "🎙️ Vocal";
+      };
+      label();
+      vBtn.addEventListener("click", () => {
+        if (Voice.isJoined()) { Voice.toggleMute(); label(); return; }
+        Voice.join(session.id, pc.name, label).then(ok => { if (ok) label(); });
+      });
+    }
     content.querySelector("#pl-ping-toggle").addEventListener("click", () => {
       pingMode = !pingMode;
       content.querySelector("#pl-ping-hint").textContent = pingMode ? "Cliquez sur la carte pour placer un ping…" : "";
@@ -646,7 +666,25 @@ ${listIconHTML(pc, "🧝")}
         const tk = session.tokens.find(t => t.id === tokEl.dataset.tokenId);
         if (tk && tk.loot) { openLootModal(tk); return; }
       }
-      if (!pingMode) return;
+      if (!pingMode) {
+        const cell = MapView.pixelToCell(ev, canvas.getBoundingClientRect());
+        if (cell.x < 0 || cell.y < 0 || cell.x >= m.cols || cell.y >= m.rows) return;
+        const k = MapView.cellKey(cell.x, cell.y);
+        if (m.terrain[k] !== "door") return;
+        const me = session.tokens.find(t => t.characterId === pc.id && t.mapId === m.id);
+        if (!me || Math.max(Math.abs(me.x - cell.x), Math.abs(me.y - cell.y)) > 1) {
+          toast("Approchez-vous de la porte pour l’ouvrir");
+          return;
+        }
+        m.openDoors = m.openDoors || {};
+        if (m.openDoors[k]) delete m.openDoors[k]; else m.openDoors[k] = true;
+        Store.save();
+        MapView.drawTerrain(canvas, m);
+        if (m.light) MapView.renderLighting(lightCanvas, m, session.tokens);
+        if (window.Sound) Sound.door();
+        toast(m.openDoors[k] ? "🚪 Vous ouvrez la porte" : "🚪 Vous fermez la porte");
+        return;
+      }
       const cell = MapView.pixelToCell(ev, canvas.getBoundingClientRect());
       if (cell.x < 0 || cell.y < 0 || cell.x >= m.cols || cell.y >= m.rows) return;
       MapView.addPing(session, m, cell.x, cell.y, pc.name);
@@ -654,6 +692,28 @@ ${listIconHTML(pc, "🧝")}
       if (window.Sound) Sound.ping();
       toast(`Ping placé en (${cell.x}, ${cell.y})`);
     });
+  }
+
+  /* ===== v10 — ambiances spatiales : volume selon la distance du perso ===== */
+  function updateSpatial(m, pc) {
+    if (!window.Sound || !Sound.setSpatialSources) return;
+    try {
+      const me = session.tokens.find(t => t.characterId === pc.id && t.mapId === m.id);
+      const sources = (session.tokens || [])
+        .filter(t => t.mapId === m.id && t.amb && !t.hidden)
+        .map(t => {
+          const file = Sound.AMBIENCE_FILES[t.amb] || Sound.WEATHER_FILES[t.amb];
+          if (!file) return null;
+          let vol = 0;
+          if (me) {
+            const d = Math.max(Math.abs(t.x - me.x), Math.abs(t.y - me.y));
+            vol = Math.max(0, 1 - d / 9) * 0.9;
+          }
+          return { key: t.id, file, vol };
+        })
+        .filter(Boolean);
+      Sound.setSpatialSources(sources);
+    } catch (e) {}
   }
 
   function renderCombatOverview() {
@@ -701,6 +761,10 @@ ${listIconHTML(c, "👤")}
           <div class="row">
             ${["Perception", "Discrétion", "Intuition", "Athlétisme"].map(s => `<button class="small" data-skill="${s}">${s}</button>`).join("")}
           </div>
+          <h3 class="mt">🛡️ Sauvegardes</h3>
+          <div class="row wrap">
+            ${ABILITIES.map(a => `<button class="small" data-save="${a.key}" title="Jet de sauvegarde ${a.name}">${a.short}</button>`).join("")}
+          </div>
         </div>
       </div>
     `;
@@ -747,6 +811,16 @@ ${listIconHTML(c, "👤")}
       renderRollLog(content.querySelector(".roll-log"));
     }));
 
+    content.querySelectorAll("[data-save]").forEach(b => b.addEventListener("click", () => {
+      const a = ABILITIES.find(x => x.key === b.dataset.save);
+      if (!a) return;
+      const m2 = Dice.abilityMod(pc.abilities[b.dataset.save]);
+      const r = Dice.d20();
+      logRoll(pc, `Sauvegarde ${a.name}`, r.kept + m2, `${r.kept}${Dice.fmtMod(m2)}`, r.kept === 20, r.kept === 1);
+      toast(`Sauvegarde ${a.short} : ${r.kept} ${Dice.fmtMod(m2)} = ${r.kept + m2}`);
+      renderRollLog(content.querySelector(".roll-log"));
+    }));
+
     renderRollLog(content.querySelector(".roll-log"));
   }
 
@@ -761,6 +835,9 @@ ${listIconHTML(c, "👤")}
   }
 
   function logRoll(pc, notation, total, detail, crit, fail) {
+    if (typeof window.showDice3D === "function") {
+      try { window.showDice3D({ who: pc.name, notation, total, crit: !!crit, fail: !!fail }); } catch (e) {}
+    }
     if (window.Sound) {
       if (crit) Sound.crit(); else if (fail) Sound.fail(); else Sound.dice();
     }
@@ -793,6 +870,8 @@ ${listIconHTML(c, "👤")}
             <span class="badge gold" id="pl-time-badge" title="Date de campagne"></span>
           </div>
           <div id="pl-handouts"></div>
+          <h3 class="mt">📖 Journal de campagne</h3>
+          <div id="pl-quest" class="scroll-y" style="max-height:260px"></div>
           <h3 class="mt">🎵 Ambiance</h3>
           <div id="pl-music"></div>
         </div>
@@ -838,13 +917,36 @@ ${listIconHTML(c, "👤")}
         <div class="grow"><strong>${esc(h.title)}</strong>
           <div class="tiny muted">partagé le ${new Date(h.pushedAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div></div>
         <button class="small">Ouvrir</button>`;
-      row.addEventListener("click", () => {
+        row.addEventListener("click", () => {
         openModal(esc(h.title), h.kind === "image"
-          ? `<img src="${esc(h.content)}" alt="" style="max-width:100%;border-radius:8px">`
-          : `<div style="white-space:pre-wrap">${esc(h.content)}</div>`);
+          ? `<div id="handout-fs" style="text-align:center"><img src="${esc(h.content)}" alt="" class="handout-full-img"></div>
+             <div class="row mt"><button class="small" id="handout-fs-btn">⛶ Plein écran</button></div>`
+          : `<div style="white-space:pre-wrap">${esc(h.content)}</div>`,
+        (modal) => {
+          const b = modal.querySelector("#handout-fs-btn");
+          if (b) b.addEventListener("click", () => {
+            const el2 = modal.querySelector("#handout-fs");
+            try {
+              if (document.fullscreenElement) document.exitFullscreen();
+              else if (el2 && el2.requestFullscreen) el2.requestFullscreen().catch(() => {});
+            } catch (err) {}
+          });
+        });
       });
       hList.appendChild(row);
     });
+
+    const quest = content.querySelector("#pl-quest");
+    if (quest) {
+      const chron = (session.chronicle || []).slice(0, 30);
+      quest.innerHTML = chron.length ? "" : `<div class="empty">La chronique est vide pour l'instant.</div>`;
+      chron.forEach(e => {
+        const d = document.createElement("div");
+        d.className = "roll-entry";
+        d.innerHTML = `<span class="chron-icon">${e.icon || "•"}</span><div><div class="tiny muted">${new Date(e.t).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div>${esc(e.text)}</div>`;
+        quest.appendChild(d);
+      });
+    }
 
     const timeBadge = content.querySelector("#pl-time-badge");
     if (timeBadge) {

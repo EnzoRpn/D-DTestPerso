@@ -1,7 +1,35 @@
 /* ===== app.js — routeur + accueil ===== */
 "use strict";
 
+/* ===== v10 — dés 3D : overlay animé sur chaque lancer (MJ et joueurs) ===== */
+window.showDice3D = function (roll) {
+  try {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let back = document.querySelector("#dice3d-backdrop");
+    if (back) back.remove();
+    back = document.createElement("div");
+    back.id = "dice3d-backdrop";
+    const cls = roll.crit ? " crit" : roll.fail ? " fail" : "";
+    back.innerHTML = `
+      <div class="dice3d-box${cls}">
+        <div class="dice3d-cube${cls}"><span>?</span></div>
+        <div class="dice3d-total">${roll.total}</div>
+        <div class="dice3d-who">${String(roll.notation || "").replace(/</g, "&lt;")}${roll.crit ? " ⭐ critique" : roll.fail ? " 💀 échec critique" : ""}</div>
+      </div>`;
+    document.body.appendChild(back);
+    const remove = () => { if (back.parentNode) back.remove(); };
+    back.addEventListener("click", remove);
+    setTimeout(remove, 1600);
+  } catch (e) {}
+};
+
 (() => {
+  /* PWA : service worker (cache hors-ligne des fichiers de l'appli) */
+  try {
+    if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+  } catch (e) {}
   const app = () => document.getElementById("app");
 
   const versionEl = document.getElementById("app-version");
@@ -143,7 +171,7 @@
         <div id="backups-list"></div>
       </div>
       <div class="app-footer">
-        🐉 Griffes &amp; Sortilèges — v9.1 · Icônes de jeu par
+        🐉 Griffes &amp; Sortilèges — v10.0 · Icônes de jeu par
         <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0) ·
         Illustrations générées par IA · Règles inspirées du SRD 5.1 (CC BY 4.0) ·
         <span id="sync-indicator" title="Lancez « node server.js » pour synchroniser plusieurs appareils en temps réel">📱 Multi-appareils : inactif</span>

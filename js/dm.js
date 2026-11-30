@@ -155,6 +155,7 @@ const DM = (() => {
             <div class="row">
               <button class="small" id="btn-rename-map" title="Renommer">✏️</button>
               <button class="small" id="btn-resize-map" title="Redimensionner">📐</button>
+              <button class="small" id="dm-voice" title="Vocal de table (expérimental) — audio pair-à-pair entre les appareils connectés à la campagne">🎙️ Vocal</button>
               <button class="small" id="btn-fullscreen" title="Plein écran (afficher la table)">⛶️</button>
               <button class="small danger" id="btn-del-map" title="Supprimer">🗑️</button>
             </div>
@@ -262,7 +263,26 @@ const DM = (() => {
 
     MapView.setTextureReadyCallback(redraw);
     MapView.setBgReadyCallback(redraw);
+    MapView.setPingNotifyCallback(p => {
+      if (p.who !== "MJ") {
+        if (window.Sound) Sound.ping();
+        toast("📍 " + p.who + " signale un point sur la carte");
+      }
+    });
     content.querySelector("#btn-fullscreen").addEventListener("click", toggleFullscreen);
+
+    const vBtn = content.querySelector("#dm-voice");
+    if (vBtn && window.Voice) {
+      const label = () => {
+        const n = Voice.peerNames().length;
+        vBtn.textContent = Voice.isJoined() ? (Voice.isMuted() ? "🔇 Micro coupé (" + n + ")" : "🎙️ Vocal (" + n + ")") : "🎙️ Vocal";
+      };
+      label();
+      vBtn.addEventListener("click", () => {
+        if (Voice.isJoined()) { Voice.toggleMute(); label(); return; }
+        Voice.join(session.id, "MJ", label).then(ok => { if (ok) label(); });
+      });
+    }
 
     redraw();
     bindCanvasEvents();
@@ -347,7 +367,7 @@ const DM = (() => {
   function renderToolbar() {
     const tb = container.querySelector("#toolbar");
     const tools = [
-      ["select", "🖐️ Select"], ["ping", "📍 Ping"], ["ruler", "📏 Mesure"], ["gabarit", "🎯 Gabarit"], ["wall", "🧱 Mur"], ["floor", "⬜ Sol"], ["water", "🌊 Eau"],
+      ["select", "🖐️ Select"], ["ping", "📍 Ping"], ["ruler", "📏 Mesure"], ["gabarit", "🎯 Gabarit"], ["zone", "🎯 Zone"], ["wall", "🧱 Mur"], ["floor", "⬜ Sol"], ["water", "🌊 Eau"],
       ["difficult", "🌿 Difficile"], ["door", "🚪 Porte"], ["pit", "🕳️ Fosse"], ["lava", "🌋 Lave"],
       ["arbre", "🌳 Arbre"], ["rocher", "🪨 Rocher"], ["escaliers", "🪜 Escaliers"],
       ["erase", "🧹 Effacer"], ["fog", "🌫️ Brouillard"], ["unfog", "💡 Révéler"],
@@ -371,7 +391,8 @@ const DM = (() => {
         <option value="ligne:6">Ligne 9 m</option>
       </select>` +
       `<button class="small" id="btn-undo" title="Annuler la dernière retouche (Ctrl+Z)">↩️ Annuler</button>` +
-      `<button class="small" id="btn-clear-fog" title="Supprimer tout le brouillard">👁️ Tout révéler</button>`;
+      `<button class="small" id="btn-clear-fog" title="Supprimer tout le brouillard">👁️ Tout révéler</button>` +
+      `<button class="small" id="btn-zones" title="Gérer les zones de déclenchement de rencontre">🎯 Zones (${((map() && map().zones) || []).length})</button>`;
     const bs = tb.querySelector("#brush-size");
     bs.value = String(st.brush);
     bs.addEventListener("change", () => { st.brush = +bs.value || 1; });
@@ -387,9 +408,138 @@ const DM = (() => {
       updateCursor();
     }));
     container.querySelector("#btn-undo").addEventListener("click", undoPaint);
+    container.querySelector("#btn-zones").addEventListener("click", openZonesModal);
     container.querySelector("#btn-clear-fog").addEventListener("click", () => {
       pushUndo(); map().fog = {}; commit(); redrawFog();
     });
+  }
+
+  function zoneGhostEl() {
+    let g = els.wrap.querySelector("#zone-ghost");
+    if (!g) {
+      g = document.createElement("div");
+      g.id = "zone-ghost";
+      g.style.cssText = "position:absolute;display:none;pointer-events:none;z-index:10;background:rgba(214,69,65,.22);border:2px dashed rgba(214,69,65,.9);border-radius:6px";
+      els.wrap.appendChild(g);
+    }
+    return g;
+  }
+
+  function showZoneGhost(a, b) {
+    const g = zoneGhostEl();
+    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+    const w = Math.abs(b.x - a.x) + 1, h = Math.abs(b.y - a.y) + 1;
+    g.style.display = "block";
+    g.style.left = (x * MapView.CELL) + "px";
+    g.style.top = (y * MapView.CELL) + "px";
+    g.style.width = (w * MapView.CELL) + "px";
+    g.style.height = (h * MapView.CELL) + "px";
+  }
+
+  function hideZoneGhost() {
+    if (!els.wrap) return;
+    const g = els.wrap.querySelector("#zone-ghost");
+    if (g) g.style.display = "none";
+  }
+
+  function openZoneModal(z) {
+    const mons = PRESET_MONSTERS.concat(session.bestiary || []);
+    openModal("Zone de déclenchement", `
+      <div class="muted tiny">Zone de ${z.w}×${z.h} cases. Quand un personnage y entre, la rencontre se déclenche automatiquement : créatures placées dans la zone et ajoutées au combat.</div>
+      <div class="grid-2 mt">
+        <div class="field"><label>Monstre</label>
+          <select id="zone-mon">${mons.map(mo => `<option value="${esc(mo.id)}">${esc(mo.name)} (FP ${mo.cr})</option>`).join("")}</select>
+        </div>
+        <div class="field"><label>Nombre</label><input id="zone-n" type="number" min="1" max="12" value="2"></div>
+      </div>
+      <div class="field"><label>Nom de la zone (chronique)</label><input id="zone-name" value="Embuscade"></div>
+    `, (modal) => {
+      const ok = document.createElement("button");
+      ok.className = "primary"; ok.textContent = "Créer la zone";
+      ok.addEventListener("click", () => {
+        const m = map();
+        m.zones = m.zones || [];
+        m.zones.push({
+          id: Store.uid("zone"), x: z.x, y: z.y, w: z.w, h: z.h, fired: false,
+          monsters: [{ id: modal.querySelector("#zone-mon").value, n: Math.max(1, +modal.querySelector("#zone-n").value || 1) }],
+          name: modal.querySelector("#zone-name").value.trim() || "Zone",
+        });
+        commit(); redraw();
+        modal.closest(".modal-backdrop").remove();
+        toast("🎯 Zone créée — elle se déclenchera quand un PJ y entrera (outil Select pour déplacer un jeton dessus afin de tester)");
+      });
+      modal.querySelector(".modal-actions").prepend(ok);
+    });
+  }
+
+  function openZonesModal() {
+    const m = map();
+    const zones = m.zones || [];
+    openModal("Zones de déclenchement — " + esc(m.name), `
+      ${zones.length ? "" : '<div class="empty">Aucune zone. Outil 🎯 Zone : tracez un rectangle sur la carte.</div>'}
+      ${zones.map(z => `
+        <div class="list-item" style="opacity:${z.fired ? .55 : 1}">
+          <div class="grow">
+            <strong>${z.fired ? "✅" : "🎯"} ${esc(z.name || "Zone")}</strong>
+            <div class="tiny muted">${z.w}×${z.h} cases à (${z.x};${z.y}) — ${z.monsters.map(mv => { const mo = PRESET_MONSTERS.concat(session.bestiary || []).find(x => x.id === mv.id); return (mo ? mo.name : mv.id) + " ×" + (mv.n || 1); }).join(", ")}</div>
+          </div>
+          ${z.fired ? '<button class="small" data-rearm="1">Réarmer</button>' : ""}
+          <button class="small danger" data-zdel="1">✕</button>
+        </div>`).join("")}
+    `, (modal) => {
+      modal.querySelectorAll("[data-zdel]").forEach(b => b.addEventListener("click", () => {
+        const row = b.closest(".list-item");
+        const idx = [...modal.querySelectorAll(".list-item")].indexOf(row);
+        m.zones.splice(idx, 1);
+        commit(); redraw();
+        row.remove();
+      }));
+      modal.querySelectorAll("[data-rearm]").forEach(b => b.addEventListener("click", () => {
+        const row = b.closest(".list-item");
+        const idx = [...modal.querySelectorAll(".list-item")].indexOf(row);
+        m.zones[idx].fired = false;
+        commit(); redraw();
+        modal.closest(".modal-backdrop").remove();
+        openZonesModal();
+      }));
+    });
+  }
+
+  function freeCellInZone(m, z) {
+    for (let tries = 0; tries < 60; tries++) {
+      const x = z.x + Math.floor(Math.random() * z.w);
+      const y = z.y + Math.floor(Math.random() * z.h);
+      if (!session.tokens.some(t => t.mapId === m.id && t.x === x && t.y === y)) return { x, y };
+    }
+    return freeRandomCell();
+  }
+
+  function checkZones() {
+    const m = map();
+    if (!m || !Array.isArray(m.zones) || !m.zones.length) return;
+    let changed = false;
+    for (const z of m.zones) {
+      if (z.fired || !Array.isArray(z.monsters) || !z.monsters.length) continue;
+      const inside = session.tokens.some(t => t.mapId === m.id && t.kind === "pc" && !t.hidden && !t.prop
+        && t.x >= z.x && t.x < z.x + z.w && t.y >= z.y && t.y < z.y + z.h);
+      if (!inside) continue;
+      z.fired = true; changed = true;
+      let placed = 0;
+      const mons = PRESET_MONSTERS.concat(session.bestiary || []);
+      for (const mv of z.monsters) {
+        const mon = mons.find(x => x.id === mv.id);
+        if (!mon) continue;
+        addMonsterToCombat(mon, mv.n || 1);
+        for (let i = 0; i < (mv.n || 1); i++) {
+          placeMonsterToken(mon, freeCellInZone(m, z));
+          placed++;
+        }
+      }
+      if (window.Sound) Sound.roar();
+      chron("🎯", `${z.name || "Zone"} : la rencontre se déclenche ! ${placed} créature(s) placée(s) et ajoutée(s) au combat.`);
+      toast("🎯 Rencontre déclenchée : créatures placées et ajoutées au combat !");
+    }
+    if (changed) { commit(); redraw(); }
   }
 
   function updateCursor() {
@@ -575,6 +725,7 @@ const DM = (() => {
     const m = map();
     if (!m || !els.canvas) return;
     MapView.drawTerrain(els.canvas, m);
+    MapView.drawZones(els.canvas, m);
     MapView.drawFogLayer(els.fogCanvas, m);
     if (els.lightCanvas) {
       if (m.light) { els.lightCanvas.style.display = ""; MapView.renderLighting(els.lightCanvas, m, session.tokens); }
@@ -624,6 +775,12 @@ const DM = (() => {
         if (window.Sound) Sound.ping();
         return;
       }
+      if (st.tool === "zone") {
+        st.zoneA = cell;
+        showZoneGhost(cell, cell);
+        try { els.wrap.setPointerCapture(ev.pointerId); } catch (e) {}
+        return;
+      }
       if (st.tool === "select") { startMarquee(ev, cell); return; }
       if (st.tool === "ruler") {
         st.rulerA = cell;
@@ -648,11 +805,24 @@ const DM = (() => {
       if (st.pending) { if (inMap(cell)) showGhost(cell); return; }
       if (st.tool === "ruler" && st.rulerA) { if (inMap(cell)) showRuler(st.rulerA, cell); return; }
       if (st.tool === "gabarit" && st.tplA) { if (inMap(cell)) drawTemplate(st.tplA, cell); return; }
+      if (st.tool === "zone" && st.zoneA) { if (inMap(cell)) showZoneGhost(st.zoneA, cell); return; }
       if (st.marquee) { updateMarquee(ev, rect); return; }
       if (!st.painting) return;
       paintCell(cell);
     });
-    els.wrap.addEventListener("pointerup", () => {
+    els.wrap.addEventListener("pointerup", ev => {
+      if (st.tool === "zone" && st.zoneA) {
+        const rect = els.canvas.getBoundingClientRect();
+        const cell = MapView.pixelToCell(ev, rect);
+        const a = st.zoneA;
+        st.zoneA = null;
+        hideZoneGhost();
+        if (inMap(cell)) {
+          const z = { x: Math.min(a.x, cell.x), y: Math.min(a.y, cell.y), w: Math.abs(cell.x - a.x) + 1, h: Math.abs(cell.y - a.y) + 1 };
+          if (z.w >= 1 && z.h >= 1) openZoneModal(z);
+        }
+        return;
+      }
       if (st.tool === "ruler" && st.rulerA) { st.rulerA = null; hideRuler(); }
       if (st.tool === "gabarit") { st.tplA = null; }
       if (st.marquee) { finishMarquee(); }
@@ -660,6 +830,22 @@ const DM = (() => {
     });
     els.wrap.addEventListener("pointerleave", () => { if (st.pending) hideGhost(); });
     els.wrap.addEventListener("click", ev => {
+      if (!st.pending && st.tool === "select" && !(ev.target.closest && ev.target.closest(".token"))) {
+        const rect = els.canvas.getBoundingClientRect();
+        const cell = MapView.pixelToCell(ev, rect);
+        if (inMap(cell)) {
+          const m = map();
+          const k = MapView.cellKey(cell.x, cell.y);
+          if (m.terrain[k] === "door") {
+            m.openDoors = m.openDoors || {};
+            if (m.openDoors[k]) delete m.openDoors[k]; else m.openDoors[k] = true;
+            commit(); redraw();
+            if (window.Sound) Sound.door();
+            toast(m.openDoors[k] ? "🚪 Porte ouverte (les joueurs la voient et la traversent)" : "🚪 Porte fermée (bloque la vue)");
+            return;
+          }
+        }
+      }
       if (!st.pending) return;
       if (st.lastPlaced && Date.now() - st.lastPlaced.t < 600) return;
       const rect = els.canvas.getBoundingClientRect();
@@ -1029,6 +1215,7 @@ const DM = (() => {
       cafFn(rafId); rafId = 0;
       if (lastE2) applyMove(lastE2);
       commit(); redraw(); renderInspector();
+      checkZones();
     };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
@@ -1118,6 +1305,14 @@ const DM = (() => {
             <input type="checkbox" id="insp-showhp" ${MapView.shouldShowHp(tk, { showMonsterHp: session.showMonsterHp }) ? "checked" : ""}>
             PV au-dessus du jeton
           </label>
+          <div class="row">
+            <span class="tiny muted" title="Les joueurs entendent cette ambiance selon la distance de leur personnage">🔊 Ambiance liée (spatiale) :</span>
+            <select id="insp-amb" style="width:auto">
+              <option value="">Aucune</option>
+              ${Object.keys(Sound.AMBIENCE_FILES).map(k => `<option value="${k}" ${tk.amb === k ? "selected" : ""}>${esc((MapView.THEMES[k] && MapView.THEMES[k].name) || k)}</option>`).join("")}
+              ${Object.keys(Sound.WEATHER_FILES).map(k => `<option value="${k}" ${tk.amb === k ? "selected" : ""}>${esc((MapView.WEATHERS[k] || k))}</option>`).join("")}
+            </select>
+          </div>
         </div>
         <div class="row" id="insp-conds">
           ${(tk.conditions || []).map(c => `<span class="cond-chip">${esc(c)} <button class="chip-x" data-cond-del="${esc(c)}" title="Retirer cet état">✕</button></span>`).join("") || '<span class="tiny muted">Aucun état</span>'}
@@ -1176,6 +1371,11 @@ const DM = (() => {
     });
     box.querySelector("#insp-showhp").addEventListener("change", e => {
       tk.showHp = e.target.checked; commit(); redraw();
+    });
+    box.querySelector("#insp-amb").addEventListener("change", e => {
+      tk.amb = e.target.value || null;
+      commit(); redraw();
+      toast(e.target.value ? "🔊 Ambiance « " + e.target.value + " » liée à ce jeton (audible près de lui, côté joueurs)" : "Ambiance du jeton retirée");
     });
     box.querySelector("#insp-combat").addEventListener("click", () => {
       addTokenToCombat(tk);
@@ -1980,7 +2180,8 @@ const DM = (() => {
     session.tokens.push({
       id: Store.uid("tok"), mapId: m.id, x: cell.x, y: cell.y,
       name: mon.name, kind: "monster", hp: mon.hp, maxHp: mon.hp, ac: mon.ac,
-      icon: mon.icon, color: mon.color, size: mon.size === "G" ? 2 : 1, hidden: false,
+      icon: hasMonsterPortrait(mon.id) ? "portrait:" + mon.id : mon.icon,
+      color: mon.color, size: mon.size === "G" ? 2 : 1, hidden: false,
       monsterId: mon.id, characterId: null, conditions: [], showHp: false,
       prop: false, loot: null,
     });
@@ -2572,6 +2773,9 @@ const DM = (() => {
   }
 
   function addRollLog(who, notation, r, crit, fail) {
+    if (typeof window.showDice3D === "function") {
+      try { window.showDice3D({ who, notation, total: r.total, crit: !!crit, fail: !!fail }); } catch (e) {}
+    }
     session.diceLog.unshift({
       who, notation, total: r.total, detail: r.detail,
       crit: !!crit, fail: !!fail,
@@ -2597,6 +2801,7 @@ const DM = (() => {
     mount,
     doRoll: doRollInternal,
     addRollLog,
+    checkZones,
     rerenderRollLogs,
     stopDmAudio,
   };

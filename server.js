@@ -205,6 +205,23 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  /* Signalisation WebRTC (vocal de table) : relayé à tous les clients via SSE.
+     Le filtrage par destinataire se fait côté client (champ "to"). */
+  if (url.pathname === "/api/signal" && req.method === "POST") {
+    readBody(req, body => {
+      try {
+        const d = JSON.parse(body.toString("utf8"));
+        broadcast({ from: d.from || "?", type: "signal", to: d.to || "*", name: d.name || "", data: d.data || {} });
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true }));
+      } catch (e) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false }));
+      }
+    });
+    return;
+  }
+
   if (url.pathname === "/api/sessions") {
     if (req.method === "GET") {
       res.writeHead(200, { "Content-Type": "application/json" });

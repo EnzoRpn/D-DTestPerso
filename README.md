@@ -156,6 +156,22 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 | 5 | **Nouvelle bannière d'accueil** (table du MJ, bougies, parchemin, dés) | Page d'accueil |
 | 6 | **Direction artistique « Grand Grimoire »** : typographie small-caps, titres dorés en dégradé, panneaux à liseré intérieur, boutons or en relief, onglets segmentés, modales ornées, bulles de chat, frise de chronique, journal de dés stylé, scrollbars et toasts à thème | Partout |
 
+## Nouveautés v10.0 — table vivante, immersion & installation comme une appli
+
+| Palier | Amélioration | Détail |
+|---|---|---|
+| 1 | Portes ouvrables | Clic sur une porte : le MJ l'ouvre/la ferme, les joueurs aussi (jeton à côté). Porte ouverte = la vue passe et le groupe traverse |
+| 1 | États sur les jetons | Les conditions (À terre, Poisonné, Paralysé…) s'affichent en pastilles colorées directement sur les jetons, MJ et joueurs |
+| 1 | Pings améliorés | Double onde animée, **couleur dédiée par joueur**, notification + son chez les autres quand un ping arrive |
+| 2 | Dés 3D animés | Chaque lancer (MJ ou joueur) fait apparaître un dé qui tourne puis révèle le total — doré (critique) ou rouge (échec critique) |
+| 2 | Sauvegardes | Six jets de sauvegarde FOR → CHA depuis le plateau de dés du joueur, partagés au journal du MJ |
+| 2 | Ambiances spatiales | Le MJ peut **lier une ambiance à un jeton** (feu de camp, fountain…) : chaque joueur l'entend selon la distance de son personnage |
+| 2 | Vocal de table 🎙️ (expérimental) | Audio pair-à-pair intégré (WebRTC, signalisation par votre serveur) : bouton dans la table, coupure micro, aucune inscription externe |
+| 3 | Zones de rencontre | Outil 🎯 Zone : tracez un rectangle, choisissez un monstre — dès qu'un PJ entre, créatures placées + ajoutées au combat + rugissement ; réarmables |
+| 3 | Journal de campagne | La chronique du MJ est lisible par les joueurs (onglet Table, lecture seule) |
+| 3 | Handouts plein écran | Bouton ⛶ sur les documents partagés pour afficher l'image en plein écran |
+| 3 | PWA hors-ligne | L'appli s'installe comme une vraie application (« Installer » dans le navigateur) et reste utilisable même si le réseau coupe |
+
 ## Nouveautés v9.1 — sélecteur d'icônes visuel, portraits & fonds personnalisés
 
 | Amélioration | Détail |
@@ -220,7 +236,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v9.1**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v10.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

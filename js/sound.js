@@ -8,6 +8,7 @@ window.Sound = (function () {
   let amb = null;   // { audio, themeKey, weatherKey, fallback:{osc1,osc2,gain,lfo} }
   let wet = null;   // couche météo { audio, gain, key }
   let ambCtx = null; // contexte ("dm:<id>", "pl:<id>", "home") — l'ambiance s'arrête quand il change
+  const spatial = {}; // ambiances liées aux jetons : clé -> boucle { audio, file, vol }
 
   function ac() {
     if (muted) return null;
@@ -284,6 +285,7 @@ window.Sound = (function () {
       if (ambCtx !== key) {
         ambCtx = key;
         S.stopAmbience();
+        S.stopAllSpatial();
       }
     },
 
@@ -357,6 +359,7 @@ window.Sound = (function () {
       S.stopLoop(amb, 600);
       S.stopLoop(wet, 500);
       wet = null;
+      S.stopAllSpatial();
       if (amb && amb.fallback && ctx) {
         try {
           const fb = amb.fallback;
@@ -371,7 +374,42 @@ window.Sound = (function () {
         } catch (e) {}
       }
       amb = null;
-    }
+    },
+
+    /* ===== v10 — ambiances spatiales : une boucle par jeton "sonore",
+       volume selon la distance du personnage (calculée côté appelant). ===== */
+    setSpatialSources(sources) {
+      const list = Array.isArray(sources) ? sources : [];
+      const seen = new Set();
+      for (const s of list) {
+        if (!s || !s.key || !s.file) continue;
+        seen.add(s.key);
+        const vol = Math.min(1, Math.max(0, +s.vol || 0));
+        const cur = spatial[s.key];
+        if (cur && cur.file === s.file) {
+          cur.vol = vol;
+          if (cur.audio) { try { cur.audio.volume = Math.max(0.0001, vol); } catch (e) {} }
+          continue;
+        }
+        if (cur) { S.stopLoop(cur, 400); delete spatial[s.key]; }
+        if (vol > 0.02) {
+          const loop = S.startLoop(s.file, Math.max(0.0001, vol));
+          if (loop) { loop.file = s.file; loop.vol = vol; spatial[s.key] = loop; }
+        }
+      }
+      for (const k of Object.keys(spatial)) {
+        if (!seen.has(k)) { S.stopLoop(spatial[k], 400); delete spatial[k]; }
+      }
+    },
+
+    stopAllSpatial() {
+      for (const k of Object.keys(spatial)) {
+        S.stopLoop(spatial[k], 300);
+        delete spatial[k];
+      }
+    },
+
+    spatialCount() { return Object.keys(spatial).length; }
   };
 
   return S;

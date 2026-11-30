@@ -469,9 +469,12 @@ const MapView = (() => {
         ? `<div class="token-hp"><div style="width:${hpPercent(tk.hp, tk.maxHp)}%"></div></div>` : "";
       const hpTag = shouldShowHp(tk, opts)
         ? `<div class="token-hp-tag">${tk.hp}/${tk.maxHp}</div>` : "";
+      const conds = (tk.conditions || []).map(c =>
+        `<span class="token-cond" title="${esc(c)}" style="background:${CONDITIONS_COLORS[c] || "#888"}">${esc(COND_SHORT[c] || c.slice(0, 1))}</span>`).join("");
       el.innerHTML = `${tokenIconHTML(tk)}
         ${hpBar}
         ${hpTag}
+        ${conds ? `<div class="token-conds">${conds}</div>` : ""}
         ${tk.loot ? '<div class="loot-badge" title="Butin à ramasser">✨</div>' : ""}
         <div class="token-label">${esc(tk.name)}</div>`;
       layer.appendChild(el);
@@ -479,27 +482,69 @@ const MapView = (() => {
   }
 
   /* ===== Pings ===== */
+  function pingColor(who) {
+    const COLORS = ["#e6b34a", "#4ad0e6", "#7fe64a", "#e64a86", "#a14ae6", "#e6824a"];
+    let h = 0;
+    for (const ch of String(who || "?")) h = (h * 31 + ch.charCodeAt(0)) | 0;
+    return COLORS[Math.abs(h) % COLORS.length];
+  }
+
   function addPing(session, map, x, y, who) {
     session.pings = session.pings || [];
     const now = Date.now();
     session.pings = session.pings.filter(p => now - p.t < PING_MS);
-    session.pings.push({ id: Store.uid("ping"), mapId: map.id, x, y, who: who || "?", t: now });
+    session.pings.push({ id: Store.uid("ping"), mapId: map.id, x, y, who: who || "?", color: pingColor(who), t: now });
     if (session.pings.length > 24) session.pings = session.pings.slice(-24);
     Store.save();
   }
+
+  const seenPings = new Set();
+  let onNewPing = null;
+
+  function setPingNotifyCallback(fn) { onNewPing = fn; }
 
   function renderPings(layer, session, map) {
     if (!layer) return;
     const now = Date.now();
     session.pings = (session.pings || []).filter(p => now - p.t < PING_MS && p.mapId === map.id);
     layer.innerHTML = "";
+    const fresh = [];
     for (const p of session.pings) {
+      if (!seenPings.has(p.id)) { seenPings.add(p.id); fresh.push(p); }
       const el = document.createElement("div");
       el.className = "ping " + (p.who === "MJ" ? "ping-mj" : "ping-player");
       el.style.left = (p.x * CELL + CELL / 2) + "px";
       el.style.top = (p.y * CELL + CELL / 2) + "px";
-      el.innerHTML = `<span class="ping-ring"></span><span class="ping-who">${esc(p.who)}</span>`;
+      if (p.color) el.style.setProperty("--ping-color", p.color);
+      el.innerHTML = `<span class="ping-ring"></span><span class="ping-ring ping-ring-2"></span><span class="ping-who">${esc(p.who)}</span>`;
       layer.appendChild(el);
+    }
+    if (fresh.length && typeof onNewPing === "function") {
+      try { onNewPing(fresh[fresh.length - 1]); } catch (e) {}
+    }
+  }
+
+  /* ===== v10 — zones de déclenchement de rencontre (MJ) ===== */
+  function drawZones(canvas, map) {
+    const zones = (map && map.zones) || [];
+    if (!zones.length) return;
+    const ctx = canvas.getContext("2d");
+    for (const z of zones) {
+      const x = z.x * CELL, y = z.y * CELL, w = z.w * CELL, h = z.h * CELL;
+      ctx.fillStyle = z.fired ? "rgba(120,120,120,.20)" : "rgba(214,69,65,.24)";
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = z.fired ? "rgba(160,160,160,.7)" : "rgba(214,69,65,.9)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      ctx.setLineDash([]);
+      if (!z.fired) {
+        ctx.fillStyle = "rgba(214,69,65,.95)";
+        ctx.fillRect(x, y, 14, 14);
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 10px sans-serif";
+        ctx.fillText("!", x + 4, y + 11);
+      }
     }
   }
 
@@ -537,7 +582,9 @@ const MapView = (() => {
       if (e2 > -dy) { err -= dy; x += sx; }
       if (e2 < dx) { err += dx; y += sy; }
       if (x === x1 && y === y1) break;
-      if (LOS_BLOCKERS[map.terrain[cellKey(x, y)]]) return false;
+      const k = cellKey(x, y);
+      if (map.terrain[k] === "door" && map.openDoors && map.openDoors[k]) continue;
+      if (LOS_BLOCKERS[map.terrain[k]]) return false;
     }
     return true;
   }
@@ -617,6 +664,18 @@ const MapView = (() => {
     el.classList.toggle("dead", !!(tk.maxHp && tk.hp <= 0));
     el.classList.toggle("hidden-token", !!tk.hidden);
     el.classList.toggle("has-loot", !!tk.loot);
+    let condsWrap = el.querySelector(".token-conds");
+    const condsNow = (tk.conditions || []);
+    if (condsNow.length && !condsWrap) {
+      condsWrap = document.createElement("div");
+      condsWrap.className = "token-conds";
+      el.appendChild(condsWrap);
+    }
+    if (condsWrap) {
+      condsWrap.innerHTML = condsNow.map(c =>
+        `<span class="token-cond" title="${esc(c)}" style="background:${CONDITIONS_COLORS[c] || "#888"}">${esc(COND_SHORT[c] || c.slice(0, 1))}</span>`).join("");
+      if (!condsNow.length && condsWrap.parentNode) condsWrap.remove();
+    }
     const bar = el.querySelector(".token-hp > div");
     if (bar && tk.maxHp) bar.style.width = hpPercent(tk.hp, tk.maxHp) + "%";
     const tag = el.querySelector(".token-hp-tag");
@@ -725,5 +784,5 @@ const MapView = (() => {
 
   function setBgReadyCallback(fn) { onBgReady = fn; }
 
-  return { CELL, PING_MS, THEMES, WEATHERS, MAP_BGS, theme, cellKey, hash2, drawTerrain, drawFogLayer, renderTokens, shouldShowHp, addPing, renderPings, pixelToCell, setTextureReadyCallback, setBgReadyCallback, showDamage, hitFlash, renderWeather, computeVision, renderLighting, updateToken, drawTerrainCells, tokenVisionRadius };
+  return { CELL, PING_MS, THEMES, WEATHERS, MAP_BGS, theme, cellKey, hash2, drawTerrain, drawFogLayer, renderTokens, shouldShowHp, addPing, renderPings, pixelToCell, setTextureReadyCallback, setBgReadyCallback, showDamage, hitFlash, renderWeather, computeVision, renderLighting, updateToken, drawTerrainCells, tokenVisionRadius, drawZones, setPingNotifyCallback, pingColor, lineIsClear, LOS_BLOCKERS };
 })();

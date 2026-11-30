@@ -36,6 +36,13 @@ const CONDITIONS = [
   "Invisible", "Paralysé", "Pétrifié", "Poisonné", "Retranché", "Sourd", "Entravé",
 ];
 
+/* Abréviations d'états affichées sur les jetons (infobulle = nom complet) */
+const COND_SHORT = {
+  "À terre": "⬇", "Aveuglé": "⚫", "Charmé": "❤", "Effrayé": "⚡",
+  "Étourdi": "🌟", "Inconscient": "💤", "Invisible": "👻", "Paralysé": "❄",
+  "Pétrifié": "🗻", "Poisonné": "☠", "Retranché": "🛡", "Sourd": "🙉", "Entravé": "⚓",
+};
+
 const CLASSES = [
   "Barbare", "Barde", "Druide", "Ensorceleur", "Guerrier", "Invocateur",
   "Magicien", "Moine", "Paladin", "Rôdeur", "Roublard", "Occultiste", "Clerc",
