@@ -299,9 +299,20 @@ const MapView = (() => {
     { key: "ruines", name: "Ruines" },
   ];
   const bgCache = {};
+  let customBg = { url: null, img: null };
   let onBgReady = null;
 
   function bgImage(map) {
+    const url = map && map.bgUrl;
+    if (url) {
+      if (customBg.url === url) return customBg.img || null;
+      const img = new Image();
+      customBg = { url, img: null };
+      img.onload = () => { customBg.img = img; if (typeof onBgReady === "function") onBgReady(); };
+      img.onerror = () => { customBg.img = null; };
+      img.src = url;
+      return null;
+    }
     const key = map && map.bg;
     if (!key) return null;
     if (bgCache[key] !== undefined) return bgCache[key];

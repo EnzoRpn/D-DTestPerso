@@ -173,7 +173,9 @@ const DM = (() => {
               <select id="map-bg" style="width:auto" title="Illustration de fond sous la grille (visible MJ + joueurs)">
                 <option value="">— Aucun —</option>
                 ${MapView.MAP_BGS.map(b => `<option value="${b.key}" ${m.bg === b.key ? "selected" : ""}>${esc(b.name)}</option>`).join("")}
+                <option value="__custom" ${m.bgUrl ? "selected" : ""}>🖼️ Mon image…</option>
               </select>
+              <input type="file" id="map-bg-file" accept="image/*" hidden>
             </div>
             <label class="row tiny muted" style="cursor:pointer">
               <input type="checkbox" id="map-monster-hp" ${session.showMonsterHp ? "checked" : ""}>
@@ -229,7 +231,26 @@ const DM = (() => {
       MapView.renderWeather(els.weatherLayer, m);
     });
     content.querySelector("#map-bg").addEventListener("change", e => {
-      m.bg = e.target.value || null; commit(); redraw();
+      if (e.target.value === "__custom") { content.querySelector("#map-bg-file").click(); return; }
+      m.bg = e.target.value || null; m.bgUrl = null; commit(); redraw();
+    });
+    content.querySelector("#map-bg-file").addEventListener("change", e => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      const apply = u => {
+        if (!u) { toast("Image illisible \u2014 essayez un JPG/PNG"); return; }
+        m.bg = null; m.bgUrl = u; commit(); redraw();
+        toast("🖼️ Fond personnalisé appliqué (visible côté joueurs)");
+      };
+      if (window.Sync && Sync.isActive()) {
+        Sync.uploadFile(file, u => {
+          if (u) apply(u);
+          else imageFileToDataURL(file, { max: 1920 }, apply);
+        });
+      } else {
+        imageFileToDataURL(file, { max: 1920 }, apply);
+      }
     });
     content.querySelector("#map-monster-hp").addEventListener("change", e => {
       session.showMonsterHp = e.target.checked; commit(); redraw();
@@ -1925,7 +1946,7 @@ const DM = (() => {
       const row = document.createElement("div");
       row.className = "list-item";
       row.innerHTML = `
-        <span style="font-size:1.2rem">${mon.icon || "👹"}</span>
+        ${listIconHTML(mon, "👹")}
         <div class="grow"><strong>${esc(mon.name)}</strong> <span class="tiny muted">FP ${mon.cr} · ${mon.xp} XP</span></div>
         <input type="number" min="1" max="30" value="${e.n}" data-enc-n="${i}" style="width:56px">
         <button class="small icon danger" data-enc-del="${i}" title="Retirer">✕</button>
@@ -2188,7 +2209,7 @@ const DM = (() => {
         : "";
       row.innerHTML = `
         <div class="init-badge">${c.initiative == null ? "—" : c.initiative}</div>
-        <span style="font-size:1.2rem">${c.icon || "👤"}</span>
+        ${listIconHTML(c, "👤")}
         <div class="grow">
           <div class="row-between"><strong>${esc(c.name)}</strong><span class="tiny muted">CA ${c.ac}</span></div>
           <div class="hpbar ${c.hp <= c.maxHp * .3 ? "low" : c.hp <= c.maxHp * .6 ? "mid" : ""}"><div style="width:${hpPercent(c.hp, c.maxHp)}%"></div></div>
@@ -2275,7 +2296,7 @@ const DM = (() => {
       const item = document.createElement("div");
       item.className = "list-item";
       item.innerHTML = `
-        <span style="font-size:1.4rem">${pc.icon || "🧝"}</span>
+        ${listIconHTML(pc, "🧝")}
         <div class="grow">
           <strong>${esc(pc.name)}</strong>
           <div class="tiny muted">${esc(pc.race || "?")} ${esc(pc.className || "?")} niv. ${pc.level || 1} · CA ${pc.ac}</div>
@@ -2321,7 +2342,7 @@ const DM = (() => {
     openModal(isEdit ? `PNJ — ${esc(npc.name)}` : "Nouveau PNJ", `
       <div class="grid-2">
         <div class="field"><label>Nom</label><input id="npc-name" value="${isEdit ? esc(npc.name) : "Marchand"}"></div>
-        <div class="field"><label>Icône (emoji)</label><input id="npc-icon" value="${isEdit ? esc(npc.icon || "🧑") : "🧑"}" maxlength="4"></div>
+        <div class="field" style="grid-column:1/-1"><label>Icône</label>${iconPickerHTML("npc-icon", isEdit ? (npc.icon || "🧑") : "🧑")}</div>
       </div>
       <div class="field"><label>Pièces d'or en caisse</label><input id="npc-gold" type="number" value="${isEdit ? (npc.gold || 0) : 50}" min="0"></div>
       <div class="field"><label>Inventaire — une ligne par objet : <kbd>Nom | prix PO</kbd> (prix optionnel)</label>
@@ -2360,7 +2381,7 @@ const DM = (() => {
       const item = document.createElement("div");
       item.className = "list-item";
       item.innerHTML = `
-        <span style="font-size:1.4rem">${esc(npc.icon || "🧑")}</span>
+        ${listIconHTML(npc, "🧑")}
         <div class="grow">
           <strong>${esc(npc.name)}</strong>
           <div class="tiny muted">💰 ${npc.gold || 0} PO · ${npc.items.length} objet${npc.items.length > 1 ? "s" : ""}${npc.notes ? " · " + esc(npc.notes) : ""}</div>
@@ -2378,7 +2399,7 @@ const DM = (() => {
       item.querySelector("[data-give]").addEventListener("click", () => {
         openModal(`Donner un objet — ${esc(npc.name)}`, `
           <div class="field"><label>Objet</label><select id="give-item">${npc.items.map((it, ii) => `<option value="${ii}">${esc(it.name)}${it.price != null ? " (" + it.price + " PO)" : ""}</option>`).join("")}</select></div>
-          <div class="field"><label>Destinataire</label><select id="give-pc">${session.characters.map(pc => `<option value="${pc.id}">${esc(pc.icon || "🧙")} ${esc(pc.name)}</option>`).join("")}</select></div>
+          <div class="field"><label>Destinataire</label><select id="give-pc">${session.characters.map(pc => `<option value="${pc.id}">${esc(iconGlyph(pc.icon, "🧙"))} ${esc(pc.name)}</option>`).join("")}</select></div>
         `, (modal) => {
           const ok = document.createElement("button");
           ok.className = "primary"; ok.textContent = "Donner";

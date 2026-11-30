@@ -93,6 +93,7 @@ const Player = (() => {
     document.body.appendChild(backdrop);
 
     const stepNames = ["Identité", "Caractéristiques", "Équipement", "Récapitulatif"];
+    let wizPortrait = null;
 
     function closeModal() { backdrop.remove(); }
 
@@ -106,7 +107,8 @@ const Player = (() => {
             <div class="field"><label>Race</label><select id="wz-race">${RACES.map(r => `<option ${r === pc.race ? "selected" : ""}>${r}</option>`).join("")}</select></div>
             <div class="field"><label>Classe</label><select id="wz-class">${CLASSES.map(r => `<option ${r === pc.className ? "selected" : ""}>${r}</option>`).join("")}</select></div>
             <div class="field"><label>Historique</label><input id="wz-bg" placeholder="Ex : Soldat, Sage…" value="${esc(pc.background)}"></div>
-            <div class="field"><label>Icône</label><select id="wz-icon">${ICONS.map(i => `<option ${i === pc.icon ? "selected" : ""}>${i}</option>`).join("")}</select></div>
+            <div class="field"><label>Icône</label>${iconPickerHTML("wz-icon", iconGlyph(pc.icon, "🧙") || "🧙")}</div>
+            <div class="field" style="grid-column:1/-1"><label>Portrait personnalisé (facultatif — recadré en carré)</label><input type="file" id="wz-portrait" accept="image/*"></div>
           </div>
           <h3 class="mt">Ou partez d'un héros pré-tiré</h3>
           <div class="grid-3">
@@ -154,7 +156,7 @@ const Player = (() => {
         }
         body = `
           <div class="grid-3">
-            <div class="card"><div class="tiny muted">Héros</div><strong>${pc.icon} ${esc(pc.name)}</strong><div class="tiny muted">${esc(pc.race)} · ${esc(pc.className)} niv. ${pc.level}</div></div>
+            <div class="card"><div class="tiny muted">Héros</div><strong>${esc(iconGlyph(pc.icon, ""))} ${esc(pc.name)}</strong><div class="tiny muted">${esc(pc.race)} · ${esc(pc.className)} niv. ${pc.level}</div></div>
             <div class="card"><div class="tiny muted">PV (d${hitDie} + CON)</div><strong style="font-size:1.3rem">${pc.hpMax}</strong></div>
             <div class="card"><div class="tiny muted">CA (équipement SRD)</div><strong style="font-size:1.3rem">${pc.ac}</strong></div>
           </div>
@@ -179,6 +181,15 @@ const Player = (() => {
         </div>`;
 
       if (step === 1) {
+        backdrop.querySelector("#wz-portrait").addEventListener("change", e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          imageFileToDataURL(file, { square: true, size: 256 }, u => {
+            if (!u) { toast("Image illisible — essayez un JPG/PNG"); return; }
+            wizPortrait = u;
+            toast("🖼️ Portrait chargé — il remplacera l'icône choisie");
+          });
+        });
         backdrop.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
           const p = PRESET_HEROES[+b.dataset.preset];
           const cloned = presetToPC(p);
@@ -219,7 +230,7 @@ const Player = (() => {
         pc.race = backdrop.querySelector("#wz-race").value;
         pc.className = backdrop.querySelector("#wz-class").value;
         pc.background = backdrop.querySelector("#wz-bg").value;
-        pc.icon = backdrop.querySelector("#wz-icon").value;
+        pc.icon = wizPortrait || backdrop.querySelector("#wz-icon").value || pc.icon;
       } else if (step === 2) {
         ABILITIES.forEach(a => {
           pc.abilities[a.key] = +backdrop.querySelector(`#wz-ab-${a.key}`).value || 10;
@@ -312,7 +323,7 @@ const Player = (() => {
       const item = document.createElement("div");
       item.className = "list-item clickable";
       item.innerHTML = `
-        <span style="font-size:1.4rem">${pc.icon || "🧝"}</span>
+${listIconHTML(pc, "🧝")}
         <div class="grow">
           <strong>${esc(pc.name)}</strong>
           <div class="tiny muted">${esc(pc.race || "?")} ${esc(pc.className || "?")} niv. ${pc.level || 1}</div>
@@ -355,7 +366,7 @@ const Player = (() => {
     container.innerHTML = `
       <div class="row-between" style="margin-bottom:.8rem">
         <div class="row">
-          <h1 style="margin:0">${pc.icon || "🧝"} ${esc(pc.name)}</h1>
+          <h1 style="margin:0">${esc(iconGlyph(pc.icon, "🧝"))} ${esc(pc.name)}</h1>
           <button class="small ghost" id="pl-switch">Changer de personnage</button>
         </div>
         <div class="row">
@@ -650,7 +661,7 @@ const Player = (() => {
       const active = i === session.combat.turnIndex;
       return `<div class="init-row ${active ? "active" : ""}">
         <div class="init-badge">${c.initiative == null ? "—" : c.initiative}</div>
-        <span>${c.icon || "👤"}</span>
+${listIconHTML(c, "👤")}
         <div class="grow">
           <strong>${esc(c.name)}</strong> ${c.characterId === charId ? '<span class="badge blue">vous</span>' : ""}
           <div class="tiny muted">${c.hp <= 0 ? "☠️ à terre" : c.hp + "/" + c.maxHp + " PV"} ${c.conditions.length ? "· " + esc(c.conditions.join(", ")) : ""}</div>
@@ -960,7 +971,9 @@ const Player = (() => {
     pc.hpCurrent = pc.hpMax;
     pc.ac = num(pick(d, ["ac", "ca", "armorClass"]), 10 + Dice.abilityMod(pc.abilities.dex));
     const icon = pick(d, ["icon", "avatar"]);
-    pc.icon = typeof icon === "string" && icon.length <= 4 ? icon : "🧝";
+    pc.icon = typeof icon !== "string" || !icon ? "🧝"
+      : /^(img|asset|portrait):/.test(icon) ? icon
+      : (icon.length <= 4 ? icon : "🧝");
     pc.equipment = typeof d.equipment === "string" ? d.equipment : (Array.isArray(d.equipment) ? d.equipment.join(", ") : "");
     pc.features = typeof d.features === "string" ? d.features : (Array.isArray(d.features) ? d.features.join("\n") : "");
     return pc;
@@ -1155,7 +1168,8 @@ const Player = (() => {
         <div class="field"><label>CA</label><input id="fe-ac" type="number" min="0" value="${pc.ac}"></div>
         <div class="field"><label>Vitesse</label><input id="fe-speed" value="${esc(pc.speed || "9 m")}"></div>
         <div class="field"><label>Bonus init.</label><input id="fe-init" type="number" value="${pc.initMisc || 0}"></div>
-        <div class="field"><label>Icône</label><select id="fe-icon">${ICONS.map(i => `<option ${i === pc.icon ? "selected" : ""}>${i}</option>`).join("")}</select></div>
+        <div class="field"><label>Icône</label>${iconPickerHTML("fe-icon", iconGlyph(pc.icon, "🧝") || "🧝")}</div>
+        <div class="field" style="grid-column:1/-1"><label>Portrait personnalisé (facultatif — recadré en carré)</label><input type="file" id="fe-portrait" accept="image/*"></div>
       </div>
       <div class="grid-6 mt">
         ${ABILITIES.map(a => `<div class="field"><label>${a.short}</label><input type="number" id="fe-ab-${a.key}" value="${pc.abilities[a.key]}"></div>`).join("")}
@@ -1169,6 +1183,16 @@ const Player = (() => {
       <div class="field mt"><label>Traits & capacités</label><textarea id="fe-features" rows="3">${esc(pc.features)}</textarea></div>
       <div class="row mt"><button class="small" id="fe-roll-stats">🎲 Stats aléatoires (4d6, retirez le plus bas)</button></div>
     `, (modal) => {
+      let sheetPortrait = null;
+      modal.querySelector("#fe-portrait").addEventListener("change", e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        imageFileToDataURL(file, { square: true, size: 256 }, u => {
+          if (!u) { toast("Image illisible — essayez un JPG/PNG"); return; }
+          sheetPortrait = u;
+          toast("🖼️ Portrait chargé — il remplacera l'icône choisie");
+        });
+      });
       modal.querySelector("#fe-roll-stats").addEventListener("click", () => {
         ABILITIES.forEach(a => {
           const rolls = [0, 0, 0, 0].map(() => Dice.rollDie(6)).sort((x, y) => y - x);
@@ -1187,7 +1211,7 @@ const Player = (() => {
         pc.hpCurrent = Math.max(0, Math.min(pc.hpMax, +v("#fe-hpcur") || 0));
         pc.ac = Math.max(0, +v("#fe-ac") || 10);
         pc.speed = v("#fe-speed"); pc.initMisc = +v("#fe-init") || 0;
-        pc.icon = v("#fe-icon");
+        pc.icon = sheetPortrait || v("#fe-icon") || pc.icon;
         ABILITIES.forEach(a => { pc.abilities[a.key] = +v(`#fe-ab-${a.key}`) || 10; });
         pc.money = { pp: +v("#fe-pp") || 0, po: +v("#fe-po") || 0, pc: +v("#fe-pc") || 0 };
         pc.equipment = v("#fe-equipment"); pc.features = v("#fe-features");

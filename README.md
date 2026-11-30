@@ -156,6 +156,16 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 | 5 | **Nouvelle bannière d'accueil** (table du MJ, bougies, parchemin, dés) | Page d'accueil |
 | 6 | **Direction artistique « Grand Grimoire »** : typographie small-caps, titres dorés en dégradé, panneaux à liseré intérieur, boutons or en relief, onglets segmentés, modales ornées, bulles de chat, frise de chronique, journal de dés stylé, scrollbars et toasts à thème | Partout |
 
+## Nouveautés v9.1 — sélecteur d'icônes visuel, portraits & fonds personnalisés
+
+| Amélioration | Détail |
+|---|---|
+| Sélecteur d'icônes visuel | Fini les doublons émoji/texte : grille de vignettes cliquables (icônes SVG du jeu + émojis restants), surlignage du choix — dans les jetons personnalisés, les monstres, les PNJ et les fiches de héros |
+| Portraits de personnages | Chaque joueur peut téléverser un portrait (recadré en carré) depuis l'assistant de création ou la fiche — visible sur le jeton et dans les listes |
+| Fonds de carte personnalisés | Nouvelle option « 🖼️ Mon image… » dans le sélecteur de Fond : téléversez n'importe quelle image (plan, illustration, scénario) comme fond de carte, visible côté MJ et joueurs (stockée sur le serveur quand il est actif, sinon dans le navigateur) |
+| Icônes de listes en images | Portraits et icônes SVG affichés en vignettes rondes dans le bestiaire, le tracker d'initiative, les listes de PJ/PNJ et l'ordre d'initiative joueur |
+| Import JSON renforcé | Les icônes personnalisées (portrait, SVG) survivent à l'import d'un personnage |
+
 ## Nouveautés v9.0 — audio, visuel & outils de table
 
 | # | Amélioration | Détail |
@@ -210,7 +220,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v9.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v9.1**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

@@ -967,3 +967,32 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .token, .token.pc, .token.pc.selected { transition: none; animation: none !important; }
 }
+
+/* ===== v9.1 — sélecteur d'icônes visuel, portraits & fonds personnalisés ===== */
+.icon-picker {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  max-height: 150px; overflow-y: auto;
+  padding: 6px; border: 1px solid var(--border-2); border-radius: 10px;
+  background: rgba(0,0,0,.25);
+}
+.ipick {
+  width: 34px; height: 34px; padding: 0;
+  border: 1px solid transparent; border-radius: 8px;
+  background: transparent; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 1.25rem; line-height: 1;
+}
+.ipick img { width: 26px; height: 26px; object-fit: contain; }
+.ipick:hover { border-color: var(--border-2); background: rgba(255,255,255,.06); }
+.ipick.sel {
+  border-color: var(--gold); background: rgba(217,164,65,.16);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.list-icon {
+  display: inline-flex; width: 1.7rem; height: 1.7rem; flex: none;
+  align-items: center; justify-content: center; font-size: 1.35rem; line-height: 1;
+}
+.list-icon img {
+  width: 100%; height: 100%; object-fit: cover; border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0,0,0,.55);
+}

@@ -31,6 +31,7 @@ const Store = (() => {
       if (!m.weather) m.weather = "jour";
       if (m.light === undefined) m.light = true;
       if (m.bg === undefined) m.bg = null;
+      if (!("bgUrl" in m)) m.bgUrl = null;
     });
     if (!Array.isArray(s.chat)) s.chat = [];
     if (!Array.isArray(s.chronicle)) s.chronicle = [];

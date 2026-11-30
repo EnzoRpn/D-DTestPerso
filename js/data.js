@@ -741,17 +741,87 @@ function rollTreasure(cr) {
   return { coins, items };
 }
 
-/* Sélecteur d'icône partagé : emojis + icônes SVG locales */
+/* Emojis déjà couverts par une icône SVG du jeu (pas de doublon dans le sélecteur) */
+const EMOJI_COVERED = [
+  "\ud83d\udc79", "\ud83d\udc7a", "\ud83d\udc80", "\u2620\ufe0f", "\ud83d\udd77\ufe0f", "\ud83d\udc3a", "\ud83e\uddcc",
+  "\ud83e\uddd9", "\ud83d\udc7b", "\ud83e\udd91", "\ud83d\udde1\ufe0f", "\ud83d\udee1\ufe0f", "\ud83c\udff0",
+  "\ud83d\udc09", "\ud83d\udc32", "\ud83d\uddff",
+];
+
+/* Sélecteur d'icône visuel : grille de vignettes (icônes SVG du jeu + emojis restants).
+   Aucun doublon : les concepts déjà proposés en SVG n'apparaissent plus en emoji.
+   Le choix est porté par un <input type="hidden" id="..."> lisible via .value. */
 function iconPickerHTML(id, selected) {
-  const sel = selected || "👤";
-  const emojis = ICONS.map(i => `<option value="${i}" ${i === sel ? "selected" : ""}>${i}</option>`).join("");
+  const sel = selected || "\ud83d\udc64";
   const assets = Object.entries(ASSET_ICONS).map(([k, v]) =>
-    `<option value="asset:${k}" ${sel === "asset:" + k ? "selected" : ""}>${esc(k.replace(/-/g, " "))}</option>`).join("");
-  return `<select id="${id}">
-    <optgroup label="Émojis">${emojis}</optgroup>
-    <optgroup label="Icônes du jeu">${assets}</optgroup>
-  </select>`;
+    `<button type="button" class="ipick${sel === "asset:" + k ? " sel" : ""}" data-val="asset:${k}" title="${esc(k.replace(/-/g, " "))}"><img src="assets/icons/${esc(v)}.svg" alt="${esc(k)}"></button>`).join("");
+  const emojis = ICONS.filter(i => !EMOJI_COVERED.includes(i)).map(i =>
+    `<button type="button" class="ipick${i === sel ? " sel" : ""}" data-val="${i}" title="Émoji">${i}</button>`).join("");
+  return `<input type="hidden" id="${id}" value="${esc(sel)}">
+    <div class="icon-picker" data-for="${esc(id)}">${assets}${emojis}</div>`;
 }
+
+/* Icône de liste : emoji tel quel, sinon image recadrée ronde (portrait, SVG, image perso) */
+function listIconHTML(tk, fallback) {
+  const ic = String((tk && tk.icon) || "");
+  if (ic.startsWith("img:")) return `<span class="list-icon"><img src="${esc(ic.slice(4))}" alt=""></span>`;
+  if (ic.startsWith("portrait:") && hasMonsterPortrait(ic.slice(9)))
+    return `<span class="list-icon"><img src="assets/monsters/${esc(ic.slice(9))}.jpg" alt=""></span>`;
+  if (ic.startsWith("asset:")) {
+    const f = ASSET_ICONS[ic.slice(6)];
+    if (f) return `<span class="list-icon"><img src="assets/icons/${esc(f)}.svg" alt=""></span>`;
+  }
+  return `<span class="list-icon">${esc(ic || fallback || "\ud83d\udc64")}</span>`;
+}
+
+/* Version texte d'une icône (selects, titres) : emoji seul, sinon repli */
+function iconGlyph(icon, fallback) {
+  const ic = String(icon || "");
+  if (ic.startsWith("img:") || ic.startsWith("asset:") || ic.startsWith("portrait:")) return fallback || "";
+  return ic;
+}
+
+/* Lit un fichier image et renvoie un dataURL JPEG redimensionné.
+   opts.square (+ opts.size) = portrait carré ; sinon opts.max = plus grand côté. */
+function imageFileToDataURL(file, opts, done) {
+  const o = opts || {};
+  const fr = new FileReader();
+  fr.onerror = () => { if (done) done(null); };
+  fr.onload = () => {
+    const img = new Image();
+    img.onerror = () => { if (done) done(null); };
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        if (o.square) {
+          const side = Math.min(img.width, img.height);
+          canvas.width = canvas.height = o.size || 256;
+          ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+        } else {
+          const s = Math.min(1, (o.max || 1920) / Math.max(img.width, img.height));
+          canvas.width = Math.round(img.width * s); canvas.height = Math.round(img.height * s);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        }
+        if (done) done(canvas.toDataURL("image/jpeg", o.square ? 0.85 : 0.82));
+      } catch (err) { if (done) done(null); }
+    };
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+
+/* Délégation unique : un clic sur une vignette met à jour l'input caché du sélecteur */
+document.addEventListener("click", e => {
+  const btn = e.target && e.target.closest ? e.target.closest(".icon-picker .ipick") : null;
+  if (!btn) return;
+  const wrap = btn.closest(".icon-picker");
+  const input = wrap && document.getElementById(wrap.dataset.for);
+  if (!input) return;
+  input.value = btn.dataset.val;
+  wrap.querySelectorAll(".ipick.sel").forEach(b => b.classList.remove("sel"));
+  btn.classList.add("sel");
+});
 
 /* Rendu du contenu d'un jeton : emoji, image personnalisée, portrait de monstre ou icône SVG locale */
 function tokenIconHTML(tk) {
