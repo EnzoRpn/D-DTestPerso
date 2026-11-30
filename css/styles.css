@@ -1084,3 +1084,14 @@ kbd {
 .field.toggle { cursor: pointer; }
 .field.toggle input { accent-color: #d9a441; margin: 0; }
 .field.toggle > span { font-size: .72rem; text-transform: none; letter-spacing: 0; color: var(--text); }
+
+/* ===== v11.0 — tours & déplacements ===== */
+.turn-banner {
+  padding: .5rem .8rem; margin-bottom: .5rem; border-radius: 10px;
+  border: 1px solid var(--border-2); background: rgba(0,0,0,.25); color: var(--text);
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap;
+}
+.turn-banner.mine {
+  border-color: var(--gold); background: rgba(217,164,65,.1);
+  box-shadow: 0 0 12px rgba(217,164,65,.2);
+}

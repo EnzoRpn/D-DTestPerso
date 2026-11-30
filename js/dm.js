@@ -2389,7 +2389,11 @@ const DM = (() => {
     });
     content.querySelector("#cb-start").addEventListener("click", () => {
       if (cb.active) { cb.active = false; cb.round = 0; cb.turnIndex = 0; }
-      else { cb.active = true; cb.round = 1; cb.turnIndex = 0; chron("⚔️", "Le combat commence !"); }
+      else {
+        cb.active = true; cb.round = 1; cb.turnIndex = 0;
+        session.combatants.forEach(c => { c.moveUsed = 0; });
+        chron("⚔️", "Le combat commence !");
+      }
       commit(); renderCombatTab(content);
     });
     content.querySelector("#cb-next").addEventListener("click", () => {
@@ -2397,6 +2401,8 @@ const DM = (() => {
       if (!cb.active) { toast("Commencez d'abord le combat"); return; }
       cb.turnIndex++;
       if (cb.turnIndex >= session.combatants.length) { cb.turnIndex = 0; cb.round++; chron("⏱️", `Round ${cb.round} !`); }
+      const nxt = session.combatants[cb.turnIndex];
+      if (nxt) nxt.moveUsed = 0;
       commit(); renderCombatTab(content);
     });
     content.querySelector("#cb-clear").addEventListener("click", () => {
@@ -2444,6 +2450,14 @@ const DM = (() => {
     renderEncBuilder(content);
   }
 
+  function moveBadge(c) {
+    const pc = session.characters.find(p => p.id === c.characterId);
+    if (!pc) return "";
+    const budget = speedToCells(pc.speed);
+    const left = Math.max(0, budget - (c.moveUsed || 0));
+    return ` <span class="badge gold" title="Déplacement restant ce tour (vitesse ${esc(pc.speed || "9 m")})">🏃 ${left}/${budget}</span>`;
+  }
+
   function renderInitList(listEl) {
     listEl.innerHTML = session.combatants.length ? "" : `<div class="empty">Aucun combatant. Ajoutez des créatures, jetons ou PJ.</div>`;
     session.combatants.forEach((c, i) => {
@@ -2460,10 +2474,12 @@ const DM = (() => {
         <div class="grow">
           <div class="row-between"><strong>${esc(c.name)}</strong><span class="tiny muted">CA ${c.ac}</span></div>
           <div class="hpbar ${c.hp <= c.maxHp * .3 ? "low" : c.hp <= c.maxHp * .6 ? "mid" : ""}"><div style="width:${hpPercent(c.hp, c.maxHp)}%"></div></div>
-          <div class="tiny muted">${c.hp}/${c.maxHp} PV ${c.conditions.length ? "· " + c.conditions.map(x => `<span class="cond-chip">${esc(x)}</span>`).join(" ") : ""}</div>
+          <div class="tiny muted">${c.hp}/${c.maxHp} PV ${c.conditions.length ? "· " + c.conditions.map(x => `<span class="cond-chip">${esc(x)}</span>`).join(" ") : ""}${isActive && c.characterId ? moveBadge(c) : ""}</div>
           ${macros}
         </div>
         <div class="row">
+          <button class="small icon" data-up="1" title="Monter dans l'ordre des tours" ${i === 0 ? "disabled" : ""}>▲</button>
+          <button class="small icon" data-down="1" title="Descendre dans l'ordre des tours" ${i === session.combatants.length - 1 ? "disabled" : ""}>▼</button>
           <button class="small icon" data-dmg="-1" title="-1 PV">−1</button>
           <button class="small icon" data-dmg="-5" title="-5 PV">−5</button>
           <input type="number" placeholder="±PV" data-hp-input style="width:64px">
@@ -2510,6 +2526,18 @@ const DM = (() => {
         if (session.combat.turnIndex >= session.combatants.length) session.combat.turnIndex = 0;
         commit(); renderInitList(listEl);
       });
+      const reorder = dir => {
+        const j = i + dir;
+        if (j < 0 || j >= session.combatants.length) return;
+        [session.combatants[i], session.combatants[j]] = [session.combatants[j], session.combatants[i]];
+        if (session.combat.active) {
+          if (session.combat.turnIndex === i) session.combat.turnIndex = j;
+          else if (session.combat.turnIndex === j) session.combat.turnIndex = i;
+        }
+        commit(); renderInitList(listEl);
+      };
+      row.querySelector("[data-up]").addEventListener("click", () => reorder(-1));
+      row.querySelector("[data-down]").addEventListener("click", () => reorder(1));
       listEl.appendChild(row);
     });
   }

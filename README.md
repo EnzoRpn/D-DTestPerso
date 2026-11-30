@@ -156,6 +156,17 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 | 5 | **Nouvelle bannière d'accueil** (table du MJ, bougies, parchemin, dés) | Page d'accueil |
 | 6 | **Direction artistique « Grand Grimoire »** : typographie small-caps, titres dorés en dégradé, panneaux à liseré intérieur, boutons or en relief, onglets segmentés, modales ornées, bulles de chat, frise de chronique, journal de dés stylé, scrollbars et toasts à thème | Partout |
 
+## Nouveautés v11.0 — déplacements structurés & tours de combat
+
+| # | Amélioration | Où |
+|---|---|---|
+| 1 | **Exploration : déplacement libre** — le joueur clique une case adjacente libre et son jeton s'y déplace (murs et portes fermées bloquent, cases occupées refusées) | Vue carte joueur |
+| 2 | **Combat : déplacement limité par la vitesse** — budget de cases calculé depuis la Vitesse de la fiche (9 m = 6 cases), affiché en permanence | Vue carte joueur |
+| 3 | **Validation en deux clics + flèche de chemin** — premier clic sur une case adjacente = aperçu (flèche dorée pointillée), clics suivants prolongent le chemin, second clic sur la dernière case = validation ; clic sur son jeton = annulation | Vue carte joueur |
+| 4 | **Tours stricts** — hors de son tour, un joueur ne peut pas déplacer son jeton (message d'attente) ; bandeau « 🎯 À vous de jouer / ⏳ Au tour de… » avec budget restant | Combat |
+| 5 | **Ordre des tours modifiable par le MJ** — boutons ▲▼ sur chaque combattant du tracker (le pointeur de tour suit le combattant déplacé) | Onglet Combat MJ |
+| 6 | **Budget réinitialisé automatiquement** à chaque nouveau tour et au lancement du combat ; badge 🏃 restant/total sur le combattant actif | Tracker MJ |
+
 ## Nouveautés v10.1 — atelier de carte refondu
 
 | # | Amélioration | Où |
@@ -246,7 +257,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v10.1**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v11.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

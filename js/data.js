@@ -849,3 +849,9 @@ function tokenIconHTML(tk) {
   }
   return `<span>${esc(tk.icon || "👤")}</span>`;
 }
+
+function speedToCells(speed) {
+  const m = String(speed || "9 m").match(/([\d.]+)/);
+  const meters = m ? parseFloat(m[1]) : 9;
+  return Math.max(1, Math.round(meters / 1.5));
+}

@@ -15,6 +15,8 @@ const Store = (() => {
     if (!Array.isArray(s.bestiary)) s.bestiary = [];
     if (!Array.isArray(s.combatants)) s.combatants = [];
     if (!s.combat || typeof s.combat !== "object") s.combat = { active: false, round: 0, turnIndex: 0 };
+    if (typeof s.combat.turnIndex !== "number") s.combat.turnIndex = 0;
+    if (Array.isArray(s.combatants)) s.combatants.forEach(c => { if (typeof c.moveUsed !== "number") c.moveUsed = 0; });
     if (!Array.isArray(s.diceLog)) s.diceLog = [];
     if (s.activeMapId === undefined) s.activeMapId = null;
     if (typeof s.notes !== "string") s.notes = "";

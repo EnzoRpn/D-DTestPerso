@@ -7,6 +7,7 @@ const Player = (() => {
   let tab = "sheet";
   let charId = null;
   let pingMode = false;
+  let movePath = [];
 
   function createCharacter() {
     return {
@@ -604,6 +605,7 @@ ${listIconHTML(pc, "🧝")}
             <canvas id="pl-fog-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:10"></canvas>
             <canvas id="pl-light-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:11"></canvas>
             <div id="pl-pings-layer" style="position:absolute;inset:0;pointer-events:none;z-index:12"></div>
+            <canvas id="pl-move-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:13"></canvas>
           </div>
         </div>
         <div class="muted tiny mt">Vue joueur : le brouillard masque les zones que le MJ n'a pas encore révélées. Les PV s'affichent au-dessus de votre jeton.</div>
@@ -614,6 +616,8 @@ ${listIconHTML(pc, "🧝")}
     const fogCanvas = content.querySelector("#pl-fog-canvas");
     const layer = content.querySelector("#pl-tokens-layer");
     const pingsLayer = content.querySelector("#pl-pings-layer");
+    const moveCanvasEl = content.querySelector("#pl-move-canvas");
+    cancelMovePath(moveCanvasEl, null);
     MapView.drawTerrain(canvas, m);
     MapView.drawFogLayer(fogCanvas, m);
     const lightCanvas = content.querySelector("#pl-light-canvas");
@@ -668,24 +672,53 @@ ${listIconHTML(pc, "🧝")}
       if (tokEl && tokEl.dataset.tokenId) {
         const tk = session.tokens.find(t => t.id === tokEl.dataset.tokenId);
         if (tk && tk.loot) { openLootModal(tk); return; }
+        if (tk && tk.characterId === pc.id && cancelMovePath(moveCanvasEl, tk)) {
+          toast("Chemin annulé");
+          return;
+        }
       }
       if (!pingMode) {
         const cell = MapView.pixelToCell(ev, canvas.getBoundingClientRect());
         if (cell.x < 0 || cell.y < 0 || cell.x >= m.cols || cell.y >= m.rows) return;
-        const k = MapView.cellKey(cell.x, cell.y);
-        if (m.terrain[k] !== "door") return;
         const me = session.tokens.find(t => t.characterId === pc.id && t.mapId === m.id);
-        if (!me || Math.max(Math.abs(me.x - cell.x), Math.abs(me.y - cell.y)) > 1) {
-          toast("Approchez-vous de la porte pour l’ouvrir");
+        if (!me) return;
+        const k = MapView.cellKey(cell.x, cell.y);
+        if (m.terrain[k] === "door") {
+          if (Math.max(Math.abs(me.x - cell.x), Math.abs(me.y - cell.y)) > 1) {
+            toast("Approchez-vous de la porte pour l’ouvrir");
+            return;
+          }
+          m.openDoors = m.openDoors || {};
+          if (m.openDoors[k]) delete m.openDoors[k]; else m.openDoors[k] = true;
+          Store.save();
+          MapView.drawTerrain(canvas, m);
+          if (m.light) MapView.renderLighting(lightCanvas, m, session.tokens);
+          if (window.Sound) Sound.door();
+          toast(m.openDoors[k] ? "🚪 Vous ouvrez la porte" : "🚪 Vous fermez la porte");
           return;
         }
-        m.openDoors = m.openDoors || {};
-        if (m.openDoors[k]) delete m.openDoors[k]; else m.openDoors[k] = true;
+        if (session.combat.active) {
+          const turn = session.combatants[session.combat.turnIndex];
+          if (!turn || turn.characterId !== pc.id) {
+            toast("⏳ Ce n'est pas votre tour — attendez l'appel du MJ");
+            return;
+          }
+          handleCombatMove(cell, me, m, pc, { moveCanvas: moveCanvasEl, layer, lightCanvas });
+          return;
+        }
+        const dx = Math.abs(me.x - cell.x), dy = Math.abs(me.y - cell.y);
+        if (dx + dy === 0) return;
+        if (Math.max(dx, dy) !== 1) { toast("Cliquez sur une case adjacente pour vous déplacer"); return; }
+        if (!passableCell(m, cell.x, cell.y)) { toast("🚫 Passage bloqué"); return; }
+        if (occupiedCell(m, cell.x, cell.y, me.id)) { toast("🚫 La case est occupée"); return; }
+        me.x = cell.x; me.y = cell.y;
         Store.save();
-        MapView.drawTerrain(canvas, m);
+        MapView.renderTokens(layer, m, session.tokens, {
+          respectFog: true, hideInvisible: true, showMonsterHp: session.showMonsterHp,
+          selectedId: me.id,
+        });
         if (m.light) MapView.renderLighting(lightCanvas, m, session.tokens);
-        if (window.Sound) Sound.door();
-        toast(m.openDoors[k] ? "🚪 Vous ouvrez la porte" : "🚪 Vous fermez la porte");
+        updateSpatial(m, pc);
         return;
       }
       const cell = MapView.pixelToCell(ev, canvas.getBoundingClientRect());
@@ -719,7 +752,93 @@ ${listIconHTML(pc, "🧝")}
     } catch (e) {}
   }
 
+  function passableCell(m, x, y) {
+    const k = MapView.cellKey(x, y);
+    const t = m.terrain[k];
+    if (t === "wall") return false;
+    if (t === "door" && !(m.openDoors && m.openDoors[k])) return false;
+    return true;
+  }
+  function occupiedCell(m, x, y, exceptId) {
+    return session.tokens.some(t => t.mapId === m.id && t.id !== exceptId && !t.hidden && t.x === x && t.y === y);
+  }
+  function drawMovePath(moveCanvas, m, me, path) {
+    if (!moveCanvas) return;
+    const w = moveCanvas.parentElement.querySelector("#pl-map-canvas");
+    moveCanvas.width = w ? w.width : m.cols * MapView.CELL;
+    moveCanvas.height = w ? w.height : m.rows * MapView.CELL;
+    const ctx = moveCanvas.getContext("2d");
+    ctx.clearRect(0, 0, moveCanvas.width, moveCanvas.height);
+    if (!path || !path.length) return;
+    const pts = [{ x: me.x, y: me.y }].concat(path).map(c => ({ x: c.x * MapView.CELL + MapView.CELL / 2, y: c.y * MapView.CELL + MapView.CELL / 2 }));
+    ctx.strokeStyle = "#f2c14e";
+    ctx.fillStyle = "#f2c14e";
+    ctx.lineWidth = 4;
+    ctx.setLineDash([7, 5]);
+    ctx.shadowColor = "rgba(0,0,0,.8)";
+    ctx.shadowBlur = 4;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const a = pts[pts.length - 2], b = pts[pts.length - 1];
+    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+    ctx.beginPath();
+    ctx.moveTo(b.x + Math.cos(ang) * 10, b.y + Math.sin(ang) * 10);
+    ctx.lineTo(b.x + Math.cos(ang + 2.5) * 12, b.y + Math.sin(ang + 2.5) * 12);
+    ctx.lineTo(b.x + Math.cos(ang - 2.5) * 12, b.y + Math.sin(ang - 2.5) * 12);
+    ctx.closePath();
+    ctx.fill();
+  }
+  function cancelMovePath(moveCanvas, me) {
+    if (!movePath.length) return false;
+    movePath = [];
+    drawMovePath(moveCanvas, null, me, []);
+    return true;
+  }
+  function handleCombatMove(cell, me, m, pc, canv) {
+    const turn = session.combatants[session.combat.turnIndex];
+    if (!turn) return;
+    const last = movePath[movePath.length - 1];
+    const origin = last || { x: me.x, y: me.y };
+    if (last && last.x === cell.x && last.y === cell.y) {
+      me.x = cell.x; me.y = cell.y;
+      turn.moveUsed = (turn.moveUsed || 0) + movePath.length;
+      movePath = [];
+      drawMovePath(canv.moveCanvas, m, me, []);
+      Store.save();
+      MapView.renderTokens(canv.layer, m, session.tokens, {
+        respectFog: true, hideInvisible: true, showMonsterHp: session.showMonsterHp,
+        selectedId: me.id,
+      });
+      if (m.light) MapView.renderLighting(canv.lightCanvas, m, session.tokens);
+      updateSpatial(m, pc);
+      if (window.Sound) Sound.step2 ? Sound.step2() : null;
+      toast("\ud83d\udeb6 D\u00e9placement valid\u00e9 (" + turn.moveUsed + "/" + speedToCells(pc.speed) + " cases)");
+      return;
+    }
+    const dx = Math.abs(origin.x - cell.x), dy = Math.abs(origin.y - cell.y);
+    if (Math.max(dx, dy) !== 1) {
+      if (cancelMovePath(canv.moveCanvas, me)) toast("Chemin annul\u00e9");
+      return;
+    }
+    const budget = speedToCells(pc.speed);
+    if ((turn.moveUsed || 0) + movePath.length >= budget) {
+      toast("\ud83c\udfc3 Plus de d\u00e9placement ce tour (" + (turn.moveUsed || 0) + "/" + budget + " cases)");
+      return;
+    }
+    if (!passableCell(m, cell.x, cell.y)) { toast("\ud83d\udeab Passage bloqu\u00e9"); return; }
+    if (occupiedCell(m, cell.x, cell.y, me.id)) { toast("\ud83d\udeab La case est occup\u00e9e"); return; }
+    movePath.push({ x: cell.x, y: cell.y });
+    drawMovePath(canv.moveCanvas, m, me, movePath);
+    toast("\u27a1\ufe0f Case " + movePath.length + " : recliquez la m\u00eame case pour valider");
+  }
+
   function renderCombatOverview() {
+    const cur = session.combatants[session.combat.turnIndex];
+    const myTurnPc = cur && cur.characterId === charId ? session.characters.find(p => p.id === charId) : null;
+    const budget = myTurnPc ? speedToCells(myTurnPc.speed) - (cur.moveUsed || 0) : 0;
     const rows = session.combatants.map((c, i) => {
       const active = i === session.combat.turnIndex;
       return `<div class="init-row ${active ? "active" : ""}">
@@ -731,7 +850,11 @@ ${listIconHTML(c, "👤")}
         </div>
       </div>`;
     }).join("");
-    return `<h3 class="mt">⚔️ Ordre d'initiative (lecture seule)</h3>${rows}`;
+    const banner = cur ? `<div class="turn-banner ${myTurnPc ? "mine" : ""}">${myTurnPc
+      ? `🎯 À vous de jouer, ${esc(myTurnPc.name)} ! <span class="badge gold">🏃 ${budget} case(s) de déplacement restante(s)</span>`
+      : `⏳ Au tour de <strong>${esc(cur.name)}</strong>`}</div>` : "";
+    return `<h3 class="mt">⚔️ Ordre d'initiative (round ${session.combat.round})</h3>${banner}${rows}
+      <div class="muted tiny mt">🏃 En combat, cliquez une case adjacente (autant de fois que votre vitesse le permet), puis recliquez la dernière case pour valider. Cliquez votre jeton pour annuler le chemin.</div>`;
   }
 
   /* ---------- Dés ---------- */
