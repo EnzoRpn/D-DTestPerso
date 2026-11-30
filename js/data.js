@@ -377,6 +377,33 @@ const ASSET_PROPS = [
   { id: "os", name: "Pile d'os", icon: "squelette", size: 1, color: "#c8c2b0" },
 ];
 
+/* ===== Tables de trésor simplifiées (inspirées du DMG 5e) ===== */
+function rollTreasure(cr) {
+  const v = String(cr == null ? "1" : cr);
+  const crNum = v.includes("/") ? (parseFloat(v) / parseFloat(v.split("/")[1])) : (parseFloat(v) || 1);
+  const d100 = Dice.rollDie(100);
+  let coins = "", items = [];
+  if (crNum <= 1) {
+    const po = Dice.roll("2d6").total;
+    coins = `${Dice.roll("2d6").total * 10} pc, ${po} po`;
+    if (d100 > 60) items.push(["potion de soins", "dague ciselée", "idole d'argent (25 po)", "bourse de 25 po"][Dice.rollDie(4) - 1]);
+  } else if (crNum <= 4) {
+    coins = `${Dice.roll("2d6").total * 10} po, ${Dice.roll("1d6").total * 10} pa`;
+    if (d100 > 40) items.push(["potion de soins supérieure", "coffret de gemmes (50 po)", "anneau d'argent gravé (25 po)", "costume fin (25 po)", "potion de respiration aquatique"][Dice.rollDie(5) - 1]);
+    if (d100 > 85) items.push(["parchemin de sort (niveau 2)", "potion d'invisibilité", "armure de cuir +1"][Dice.rollDie(3) - 1]);
+  } else if (crNum <= 10) {
+    coins = `${Dice.roll("4d6").total * 25} po, ${Dice.roll("1d6").total * 10} pp`;
+    if (d100 > 30) items.push(["gemme de valeur (250 po)", "bijou d'orfèvrerie (250 po)", "potion de résistance", "flèches +1 (x3)", "cavalier d'échets en ivoire (500 po)"][Dice.rollDie(5) - 1]);
+    if (d100 > 70) items.push(["parchemin de sort (niveau 3)", "épée courte +1", "cape des mites", "sacoche sans fond"][Dice.rollDie(4) - 1]);
+  } else {
+    coins = `${Dice.roll("4d6").total * 100} po, ${Dice.roll("2d6").total * 10} pp`;
+    if (d100 > 20) items.push(["gemme précieuse (1000 po)", "statuette d'or massif (750 po)", "bague de protection +1", "potion de guérison supérieure"][Dice.rollDie(4) - 1]);
+    if (d100 > 60) items.push(["épée flamboyante", "armure de mithril", "orbe de lecture magique", "bâton de foudre"][Dice.rollDie(4) - 1]);
+  }
+  if (!items.length) items.push("rien d'autre que des pièces — le coffre est presque vide");
+  return { coins, items };
+}
+
 /* Sélecteur d'icône partagé : emojis + icônes SVG locales */
 function iconPickerHTML(id, selected) {
   const sel = selected || "👤";
@@ -389,9 +416,12 @@ function iconPickerHTML(id, selected) {
   </select>`;
 }
 
-/* Rendu du contenu d'un jeton : emoji ou image SVG locale */
+/* Rendu du contenu d'un jeton : emoji, image personnalisée, portrait de monstre ou icône SVG locale */
 function tokenIconHTML(tk) {
   const ic = String(tk.icon || "");
+  if (ic.startsWith("img:")) {
+    return `<img class="token-img token-portrait" src="${ic.slice(4)}" alt="">`;
+  }
   if (ic.startsWith("portrait:")) {
     const id = ic.slice(9);
     if (hasMonsterPortrait(id)) {

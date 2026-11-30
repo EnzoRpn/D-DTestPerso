@@ -27,6 +27,214 @@ const Player = (() => {
     };
   }
 
+  /* ===== Héros pré-tirés (pour jouer immédiatement) ===== */
+  const HIT_DIE = { Guerrier: 10, Barbare: 12, Paladin: 10, Rôdeur: 10, "Prêtre": 8, Druide: 8, Barde: 8, Moine: 8, Roublard: 8, Magicien: 6, Occultiste: 8, Sorcier: 6 };
+
+  const PRESET_HEROES = [
+    {
+      name: "Guerrier nain", race: "Nain", className: "Guerrier", icon: "🛡️",
+      abilities: { for: 16, dex: 12, con: 15, int: 8, sag: 12, cha: 10 },
+      armor: "cotte-mailles", shield: true, weapon: "epee-longue", hpMax: 13,
+      equipment: "Épée longue, cotte de mailles, bouclier, sac d'aventurier",
+      features: "Vision dans le noir (18 m), résistance naine aux poisons, second souffle (1d10+1 PV par repos court).",
+    },
+    {
+      name: "Mage elfe", race: "Elfe", className: "Magicien", icon: "🧙",
+      abilities: { for: 8, dex: 15, con: 12, int: 16, sag: 12, cha: 12 },
+      armor: null, shield: false, weapon: "baton", hpMax: 7,
+      equipment: "Bâton, livre de sorts, sac de composantes, robe de voyage",
+      features: "Vision dans le noir (18 m), sens aiguisés, récupération arcanique. Sorts : rayon de givre, main de mage, projectile magique.",
+    },
+    {
+      name: "Roublard humain", race: "Humain", className: "Roublard", icon: "🗡️",
+      abilities: { for: 11, dex: 16, con: 13, int: 12, sag: 12, cha: 12 },
+      armor: "cuir", shield: false, weapon: "rapiere", hpMax: 9,
+      equipment: "Rapière, armure de cuir, 2 dagues, outils de voleur, torche",
+      features: "Attaque sournoise (1d6), expertise (Discrétion, Crochetage), audace rogienne.",
+    },
+  ];
+
+  function presetToPC(p, name) {
+    const pc = createCharacter();
+    pc.name = name || p.name;
+    pc.race = p.race;
+    pc.className = p.className;
+    pc.icon = p.icon;
+    pc.abilities = { ...p.abilities };
+    pc.hpMax = p.hpMax;
+    pc.hpCurrent = p.hpMax;
+    pc.armor = p.armor;
+    pc.shield = p.shield;
+    pc.equipment = p.equipment;
+    pc.features = p.features;
+    pc.ac = armorAC(pc);
+    const w = WEAPONS.find(x => x.id === p.weapon);
+    if (w) {
+      const wa = weaponAttack(pc, w);
+      pc.attacks = [{ name: w.name, bonus: wa.bonus, damage: wa.damage, dmgType: w.dmgType }];
+      pc.weapons = [w.id];
+    }
+    if (p.className === "Roublard") {
+      pc.skills = { "Discrétion": true, "Perception": true, "Escalade": true, "Crochetage": true };
+    } else if (p.className === "Guerrier") {
+      pc.skills = { "Athlétisme": true, "Intimidation": true, "Perception": true };
+    } else {
+      pc.skills = { "Arcanes": true, "Investigation": true, "Perception": true };
+    }
+    return pc;
+  }
+
+  /* ===== Assistant de création de personnage (4 étapes) ===== */
+  function openCharacterWizard(done) {
+    const pc = createCharacter();
+    let step = 1;
+    const backdrop = document.createElement("div");
+    backdrop.className = "modal-backdrop";
+    document.body.appendChild(backdrop);
+
+    const stepNames = ["Identité", "Caractéristiques", "Équipement", "Récapitulatif"];
+
+    function closeModal() { backdrop.remove(); }
+
+    function renderStep() {
+      let body = "";
+      if (step === 1) {
+        body = `
+          <div class="grid-2">
+            <div class="field"><label>Nom du héros</label><input id="wz-name" value="${esc(pc.name)}"></div>
+            <div class="field"><label>Niveau</label><input id="wz-level" type="number" min="1" max="20" value="${pc.level}"></div>
+            <div class="field"><label>Race</label><select id="wz-race">${RACES.map(r => `<option ${r === pc.race ? "selected" : ""}>${r}</option>`).join("")}</select></div>
+            <div class="field"><label>Classe</label><select id="wz-class">${CLASSES.map(r => `<option ${r === pc.className ? "selected" : ""}>${r}</option>`).join("")}</select></div>
+            <div class="field"><label>Historique</label><input id="wz-bg" placeholder="Ex : Soldat, Sage…" value="${esc(pc.background)}"></div>
+            <div class="field"><label>Icône</label><select id="wz-icon">${ICONS.map(i => `<option ${i === pc.icon ? "selected" : ""}>${i}</option>`).join("")}</select></div>
+          </div>
+          <h3 class="mt">Ou partez d'un héros pré-tiré</h3>
+          <div class="grid-3">
+            ${PRESET_HEROES.map((p, i) => `
+              <button class="card clickable preset-hero" data-preset="${i}" style="text-align:left">
+                <div style="font-size:1.6rem">${p.icon}</div>
+                <strong>${esc(p.name)}</strong>
+                <div class="tiny muted">${esc(p.race)} · ${esc(p.className)} · ${p.hpMax} PV · CA pré-calculée</div>
+              </button>`).join("")}
+          </div>`;
+      } else if (step === 2) {
+        body = `
+          <div class="muted tiny" style="margin-bottom:.6rem">Méthode standard : 4d6, retirez le plus bas. Ou attribuez manuellement.</div>
+          <div class="grid-6">
+            ${ABILITIES.map(a => `
+              <div class="field"><label>${a.short} (${a.name})</label>
+                <input type="number" id="wz-ab-${a.key}" min="1" max="20" value="${pc.abilities[a.key]}">
+              </div>`).join("")}
+          </div>
+          <button class="small mt" id="wz-roll">🎲 Tirage rapide (4d6, garde les 3 meilleurs — ordre FOR DEX CON INT SAG CHA)</button>`;
+      } else if (step === 3) {
+        body = `
+          <div class="row">
+            <div class="field" style="flex:1"><label>Armure</label>
+              <select id="wz-armor"><option value="">Pas d'armure</option>
+                ${ARMORS.filter(a => !a.shield).map(a => `<option value="${a.id}" ${pc.armor === a.id ? "selected" : ""}>${esc(a.name)} — CA ${a.ac}${a.dexMax === 0 ? "" : " + DEX"}</option>`).join("")}
+              </select>
+            </div>
+            <label class="row tiny muted" style="cursor:pointer;margin-top:1.4rem"><input type="checkbox" id="wz-shield" ${pc.shield ? "checked" : ""}> Bouclier (+2 CA)</label>
+          </div>
+          <div class="field mt"><label>Arme de départ</label>
+            <select id="wz-weapon">${WEAPONS.map(w => `<option value="${w.id}" ${(pc.weapons || [])[0] === w.id ? "selected" : ""}>${esc(w.name)} — ${w.damage} ${esc(w.dmgType)}</option>`).join("")}</select>
+          </div>
+          <div class="field mt"><label>Équipement (texte libre)</label><textarea id="wz-equipment" rows="2">${esc(pc.equipment)}</textarea></div>`;
+      } else {
+        const hitDie = HIT_DIE[pc.className] || 8;
+        const conMod = Dice.abilityMod(pc.abilities.con);
+        pc.hpMax = Math.max(1, hitDie + conMod + (pc.level - 1) * (Math.floor(hitDie / 2) + 1 + conMod));
+        pc.hpCurrent = pc.hpMax;
+        pc.ac = armorAC(pc);
+        const w = WEAPONS.find(x => x.id === (pc.weapons || [])[0]);
+        if (w) {
+          const wa = weaponAttack(pc, w);
+          pc.attacks = [{ name: w.name, bonus: wa.bonus, damage: wa.damage, dmgType: w.dmgType }];
+        }
+        body = `
+          <div class="grid-3">
+            <div class="card"><div class="tiny muted">Héros</div><strong>${pc.icon} ${esc(pc.name)}</strong><div class="tiny muted">${esc(pc.race)} · ${esc(pc.className)} niv. ${pc.level}</div></div>
+            <div class="card"><div class="tiny muted">PV (d${hitDie} + CON)</div><strong style="font-size:1.3rem">${pc.hpMax}</strong></div>
+            <div class="card"><div class="tiny muted">CA (équipement SRD)</div><strong style="font-size:1.3rem">${pc.ac}</strong></div>
+          </div>
+          <div class="grid-6 mt">
+            ${ABILITIES.map(a => `<div class="card" style="text-align:center"><div class="tiny muted">${a.short}</div><strong>${pc.abilities[a.key]}</strong><div class="tiny muted">${Dice.fmtMod(Dice.abilityMod(pc.abilities[a.key]))}</div></div>`).join("")}
+          </div>
+          ${pc.attacks.length ? `<div class="card mt"><div class="tiny muted">Attaque</div><strong>${esc(pc.attacks[0].name)}</strong> — ${esc(pc.attacks[0].bonus)} pour toucher, ${esc(pc.attacks[0].damage)} ${esc(pc.attacks[0].dmgType || "")}</div>` : ""}
+          <div class="muted tiny mt">Vous pourrez tout modifier ensuite depuis la fiche.</div>`;
+      }
+
+      backdrop.innerHTML = `
+        <div class="modal modal-wizard">
+          <h2>⚔️ Création de personnage</h2>
+          <div class="wizard-steps">
+            ${stepNames.map((n, i) => `<span class="wizard-step ${i + 1 === step ? "active" : i + 1 < step ? "done" : ""}">${i + 1}. ${n}</span>`).join("")}
+          </div>
+          <div class="modal-body">${body}</div>
+          <div class="modal-actions">
+            ${step > 1 ? '<button class="ghost" id="wz-back">← Précédent</button>' : '<button class="ghost" id="wz-cancel">Annuler</button>'}
+            ${step < 4 ? '<button class="primary" id="wz-next">Suivant →</button>' : '<button class="primary" id="wz-create">⚔️ Créer le héros</button>'}
+          </div>
+        </div>`;
+
+      if (step === 1) {
+        backdrop.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
+          const p = PRESET_HEROES[+b.dataset.preset];
+          const cloned = presetToPC(p);
+          Object.assign(pc, cloned);
+          renderStep();
+          toast(`Pré-tiré « ${p.name} » chargé — étape suivante ou Créer directement`);
+        }));
+      }
+      if (step === 2) {
+        backdrop.querySelector("#wz-roll").addEventListener("click", () => {
+          ABILITIES.forEach(a => {
+            const rolls = [0, 0, 0, 0].map(() => Dice.rollDie(6)).sort((x, y) => y - x);
+            pc.abilities[a.key] = rolls[0] + rolls[1] + rolls[2];
+            backdrop.querySelector(`#wz-ab-${a.key}`).value = pc.abilities[a.key];
+          });
+          if (window.Sound) Sound.dice();
+        });
+      }
+      const back = backdrop.querySelector("#wz-back");
+      if (back) back.addEventListener("click", () => { readInputs(); step--; renderStep(); });
+      const cancel = backdrop.querySelector("#wz-cancel");
+      if (cancel) cancel.addEventListener("click", closeModal);
+      const next = backdrop.querySelector("#wz-next");
+      if (next) next.addEventListener("click", () => { readInputs(); step++; renderStep(); });
+      const create = backdrop.querySelector("#wz-create");
+      if (create) create.addEventListener("click", () => {
+        readInputs();
+        closeModal();
+        if (window.Sound) Sound.loot();
+        done(pc);
+      });
+    }
+
+    function readInputs() {
+      if (step === 1) {
+        pc.name = backdrop.querySelector("#wz-name").value.trim() || pc.name;
+        pc.level = Math.max(1, Math.min(20, +backdrop.querySelector("#wz-level").value || 1));
+        pc.race = backdrop.querySelector("#wz-race").value;
+        pc.className = backdrop.querySelector("#wz-class").value;
+        pc.background = backdrop.querySelector("#wz-bg").value;
+        pc.icon = backdrop.querySelector("#wz-icon").value;
+      } else if (step === 2) {
+        ABILITIES.forEach(a => {
+          pc.abilities[a.key] = +backdrop.querySelector(`#wz-ab-${a.key}`).value || 10;
+        });
+      } else if (step === 3) {
+        pc.armor = backdrop.querySelector("#wz-armor").value || null;
+        pc.shield = backdrop.querySelector("#wz-shield").checked;
+        pc.weapons = [backdrop.querySelector("#wz-weapon").value];
+        pc.equipment = backdrop.querySelector("#wz-equipment").value;
+      }
+    }
+
+    renderStep();
+  }
+
   function mount(c, sessionId, opts) {
     container = c;
     session = Store.getSession(sessionId);
@@ -53,11 +261,12 @@ const Player = (() => {
           <p class="tiny muted mt">Ou revenez à <a href="#/">l'accueil</a> pour choisir une autre campagne.</p>
         </div>`;
       container.querySelector("#btn-create-first").addEventListener("click", () => {
-        const pc = createCharacter();
-        session.characters.push(pc);
-        charId = pc.id;
-        Store.save();
-        openSheetEditor(pc, () => { Store.save(); render(); });
+        openCharacterWizard(pc => {
+          session.characters.push(pc);
+          charId = pc.id;
+          Store.save();
+          render();
+        });
       });
       return;
     }
@@ -95,11 +304,12 @@ const Player = (() => {
       opts.appendChild(item);
     });
     container.querySelector("#btn-new-char").addEventListener("click", () => {
-      const pc = createCharacter();
-      session.characters.push(pc);
-      Store.save();
-      charId = pc.id;
-      openSheetEditor(pc, () => { Store.save(); render(); });
+      openCharacterWizard(pc => {
+        session.characters.push(pc);
+        Store.save();
+        charId = pc.id;
+        render();
+      });
     });
   }
 
@@ -147,7 +357,12 @@ const Player = (() => {
     content.innerHTML = `
       <div class="layout-2col">
         <div class="panel">
-          <div class="panel-title"><h3>Caractéristiques</h3><button class="small" id="pc-edit">✏️ Modifier</button></div>
+          <div class="panel-title"><h3>Caractéristiques</h3>
+            <div class="row">
+              <button class="small" id="btn-print" title="Imprimer la fiche ou l'enregistrer en PDF">🖨️ Imprimer / PDF</button>
+              <button class="small" id="pc-edit">✏️ Modifier</button>
+            </div>
+          </div>
           <div class="grid-6">
             ${ABILITIES.map(a => `<div class="ability-box" title="${a.name}">
               <div class="ab-name">${a.short}</div>
@@ -254,6 +469,7 @@ const Player = (() => {
     content.querySelector("#pc-edit").addEventListener("click", () => {
       openSheetEditor(pc, () => { Store.save(); renderMain(); });
     });
+    content.querySelector("#btn-print").addEventListener("click", () => { window.print(); });
 
     const syncAc = () => {
       pc.ac = armorAC(pc);
@@ -336,6 +552,7 @@ const Player = (() => {
         <div class="map-wrap" id="pl-map-wrap">
           <div id="pl-map-stage" style="position:relative;pointer-events:none">
             <canvas id="pl-map-canvas"></canvas>
+            <div id="pl-weather-layer" style="position:absolute;inset:0;pointer-events:none;z-index:9"></div>
             <div id="pl-tokens-layer" style="position:absolute;inset:0;pointer-events:none"></div>
             <canvas id="pl-fog-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:10"></canvas>
             <div id="pl-pings-layer" style="position:absolute;inset:0;pointer-events:none;z-index:12"></div>
@@ -357,6 +574,8 @@ const Player = (() => {
       selectedId: session.tokens.find(t => t.characterId === pc.id)?.id,
     });
     MapView.renderPings(pingsLayer, session, m);
+    MapView.renderWeather(content.querySelector("#pl-weather-layer"), m);
+    if (window.Sound) Sound.setAmbience(m.theme);
     content.querySelector("#pl-recenter").addEventListener("click", () => {
       content.querySelector("#pl-map-wrap").scrollIntoView({ block: "center" });
     });
@@ -370,11 +589,17 @@ const Player = (() => {
       content.querySelector("#pl-ping-toggle").classList.toggle("active", pingMode);
     });
     content.querySelector("#pl-map-wrap").addEventListener("click", ev => {
+      const tokEl = ev.target.closest(".token");
+      if (tokEl && tokEl.dataset.tokenId) {
+        const tk = session.tokens.find(t => t.id === tokEl.dataset.tokenId);
+        if (tk && tk.loot) { openLootModal(tk); return; }
+      }
       if (!pingMode) return;
       const cell = MapView.pixelToCell(ev, canvas.getBoundingClientRect());
       if (cell.x < 0 || cell.y < 0 || cell.x >= m.cols || cell.y >= m.rows) return;
       MapView.addPing(session, m, cell.x, cell.y, pc.name);
       MapView.renderPings(pingsLayer, session, m);
+      if (window.Sound) Sound.ping();
       toast(`Ping placé en (${cell.x}, ${cell.y})`);
     });
   }
@@ -484,6 +709,9 @@ const Player = (() => {
   }
 
   function logRoll(pc, notation, total, detail, crit, fail) {
+    if (window.Sound) {
+      if (crit) Sound.crit(); else if (fail) Sound.fail(); else Sound.dice();
+    }
     session.diceLog.unshift({
       who: pc.name, notation, total, detail,
       crit: !!crit, fail: !!fail,
@@ -491,6 +719,25 @@ const Player = (() => {
     });
     session.diceLog = session.diceLog.slice(0, 60);
     Store.save();
+  }
+
+  function openLootModal(tk) {
+    openModal(`✨ Butin — ${esc(tk.name)}`, `
+      <p style="white-space:pre-wrap">${esc(tk.loot)}</p>
+      <div class="muted tiny">Répartissez le butin dans le groupe puis inscrivez-le sur vos fiches.</div>
+    `, (modal) => {
+      const ok = document.createElement("button");
+      ok.className = "primary"; ok.textContent = "Ramasser";
+      ok.addEventListener("click", () => {
+        tk.loot = null;
+        Store.save();
+        modal.closest(".modal-backdrop").remove();
+        if (window.Sound) Sound.loot();
+        toast("Butin ramassé !");
+        renderMain();
+      });
+      modal.querySelector(".modal-actions").prepend(ok);
+    });
   }
 
   function renderRollLog(el) {
@@ -672,5 +919,5 @@ const Player = (() => {
     });
   }
 
-  return { mount, createCharacter, openSheetEditor };
+  return { mount, createCharacter, openCharacterWizard, openSheetEditor };
 })();

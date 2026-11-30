@@ -18,6 +18,9 @@ const DM = (() => {
     escBound: false,
     bestiaryFilter: "",
     selectedMonsterId: null,
+    multiIds: [],
+    tplA: null,
+    tplShape: "cercle:2",
   };
 
   let els = {};
@@ -121,6 +124,10 @@ const DM = (() => {
               <select id="map-theme" style="width:auto">
                 ${Object.entries(MapView.THEMES).map(([k, t]) => `<option value="${k}" ${m.theme === k ? "selected" : ""}>${t.name}</option>`).join("")}
               </select>
+              <span class="muted tiny">Météo :</span>
+              <select id="map-weather" style="width:auto" title="Météo et heure (teinte + effets sur la carte, côté MJ et joueurs)">
+                ${Object.entries(MapView.WEATHERS).map(([k, label]) => `<option value="${k}" ${(m.weather || "jour") === k ? "selected" : ""}>${label}</option>`).join("")}
+              </select>
             </div>
             <label class="row tiny muted" style="cursor:pointer">
               <input type="checkbox" id="map-monster-hp" ${session.showMonsterHp ? "checked" : ""}>
@@ -128,10 +135,14 @@ const DM = (() => {
             </label>
           </div>
           <div class="row" id="toolbar" style="margin-bottom:.6rem"></div>
-          <div class="row" id="token-toolbar" style="margin-bottom:.6rem"></div>
+          <div class="row" id="token-toolbar" style="margin-bottom:.6rem">
+            <button class="small" id="btn-encounter" title="Génère des créatures adaptées au niveau du groupe, placées aléatoirement">🎲 Rencontre aléatoire</button>
+            <button class="small" id="btn-treasure" title="Tire un trésor selon le FP et place un coffre à butin">💰 Trésor &amp; butin</button>
+          </div>
           <div class="map-wrap" id="map-wrap">
             <div id="map-stage" style="position:relative;pointer-events:none">
               <canvas id="map-canvas"></canvas>
+              <div id="weather-layer" style="position:absolute;inset:0;pointer-events:none;z-index:9"></div>
               <div id="tokens-layer" style="position:absolute;inset:0;pointer-events:none"></div>
               <canvas id="fog-canvas" style="position:absolute;inset:0;pointer-events:none;opacity:.5;z-index:10"></canvas>
               <div id="pings-layer" style="position:absolute;inset:0;pointer-events:none;z-index:12"></div>
@@ -154,10 +165,16 @@ const DM = (() => {
     els.fogCanvas = content.querySelector("#fog-canvas");
     els.tokensLayer = content.querySelector("#tokens-layer");
     els.pingsLayer = content.querySelector("#pings-layer");
+    els.weatherLayer = content.querySelector("#weather-layer");
     els.inspector = content.querySelector("#inspector");
 
     content.querySelector("#map-theme").addEventListener("change", e => {
       m.theme = e.target.value; commit(); redraw();
+      if (window.Sound) Sound.setAmbience(m.theme);
+    });
+    content.querySelector("#map-weather").addEventListener("change", e => {
+      m.weather = e.target.value; commit();
+      MapView.renderWeather(els.weatherLayer, m);
     });
     content.querySelector("#map-monster-hp").addEventListener("change", e => {
       session.showMonsterHp = e.target.checked; commit(); redraw();
@@ -169,6 +186,8 @@ const DM = (() => {
     redraw();
     bindCanvasEvents();
     renderInspector();
+    MapView.renderWeather(els.weatherLayer, m);
+    if (window.Sound) Sound.setAmbience(m.theme);
   }
 
   function renderMapsList() {
@@ -247,7 +266,7 @@ const DM = (() => {
   function renderToolbar() {
     const tb = container.querySelector("#toolbar");
     const tools = [
-      ["select", "🖐️ Select"], ["ping", "📍 Ping"], ["ruler", "📏 Mesure"], ["wall", "🧱 Mur"], ["floor", "⬜ Sol"], ["water", "🌊 Eau"],
+      ["select", "🖐️ Select"], ["ping", "📍 Ping"], ["ruler", "📏 Mesure"], ["gabarit", "🎯 Gabarit"], ["wall", "🧱 Mur"], ["floor", "⬜ Sol"], ["water", "🌊 Eau"],
       ["difficult", "🌿 Difficile"], ["door", "🚪 Porte"], ["pit", "🕳️ Fosse"], ["lava", "🌋 Lave"],
       ["arbre", "🌳 Arbre"], ["rocher", "🪨 Rocher"], ["escaliers", "🪜 Escaliers"],
       ["erase", "🧹 Effacer"], ["fog", "🌫️ Brouillard"], ["unfog", "💡 Révéler"],
@@ -259,15 +278,31 @@ const DM = (() => {
         <option value="2">Pinceau 3×3</option>
         <option value="3">Pinceau 5×5</option>
       </select>` +
+      `<select id="template-shape" style="width:auto" title="Forme du gabarit de sort (zone d'effet 5e)">
+        <option value="cercle:1">Cercle 3 m (r. 2 cases)</option>
+        <option value="cercle:2">Cercle 6 m (r. 4 cases)</option>
+        <option value="cercle:3">Cercle 9 m (r. 6 cases)</option>
+        <option value="cone:2">Cône 3 m</option>
+        <option value="cone:4">Cône 6 m</option>
+        <option value="cone:6">Cône 9 m</option>
+        <option value="ligne:2">Ligne 3 m</option>
+        <option value="ligne:4">Ligne 6 m</option>
+        <option value="ligne:6">Ligne 9 m</option>
+      </select>` +
       `<button class="small" id="btn-undo" title="Annuler la dernière retouche (Ctrl+Z)">↩️ Annuler</button>` +
       `<button class="small" id="btn-clear-fog" title="Supprimer tout le brouillard">👁️ Tout révéler</button>`;
     const bs = tb.querySelector("#brush-size");
     bs.value = String(st.brush);
     bs.addEventListener("change", () => { st.brush = +bs.value || 1; });
+    const tsel = tb.querySelector("#template-shape");
+    tsel.value = st.tplShape;
+    tsel.addEventListener("change", () => { st.tplShape = tsel.value; });
     tb.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => {
       st.tool = b.dataset.tool;
       tb.querySelectorAll("[data-tool]").forEach(x => x.classList.toggle("active", x.dataset.tool === st.tool));
       cancelPending(false);
+      clearMulti();
+      hideTemplate();
       updateCursor();
     }));
     container.querySelector("#btn-undo").addEventListener("click", undoPaint);
@@ -300,6 +335,8 @@ const DM = (() => {
       if (ev.key !== "Escape") return;
       let used = false;
       if (st.pending) { cancelPending(true); used = true; }
+      if (st.multiIds.length) { clearMulti(); renderInspector(); used = true; }
+      hideTemplate();
       if (st.tool !== "select") {
         st.tool = "select";
         const tb = container && container.querySelector("#toolbar");
@@ -317,6 +354,8 @@ const DM = (() => {
       <span class="muted tiny">Jetons :</span>
       <button class="small" id="btn-place-custom">➕ Jeton personnalisé</button>
       <button class="small" id="btn-place-prop">🌳 Décor &amp; obstacles</button>
+      <button class="small" id="btn-encounter" title="Génère des créatures adaptées au niveau du groupe, placées aléatoirement">🎲 Rencontre</button>
+      <button class="small" id="btn-treasure" title="Tire un trésor selon le FP et place un coffre à butin">💰 Trésor</button>
       <select id="quick-pc" style="width:auto">
         <option value="">— Placer un personnage —</option>
         ${session.characters.map(pc => `<option value="${pc.id}">${esc(pc.name)}</option>`).join("")}
@@ -325,6 +364,8 @@ const DM = (() => {
     `;
     tb.querySelector("#btn-place-custom").addEventListener("click", openCustomTokenModal);
     tb.querySelector("#btn-place-prop").addEventListener("click", openPropsModal);
+    tb.querySelector("#btn-encounter").addEventListener("click", randomEncounter);
+    tb.querySelector("#btn-treasure").addEventListener("click", openTreasureModal);
     tb.querySelector("#quick-pc").addEventListener("change", e => {
       const pc = session.characters.find(c => c.id === e.target.value);
       if (!pc) return;
@@ -386,6 +427,7 @@ const DM = (() => {
   }
 
   function openCustomTokenModal() {
+    let uploadedImg = null;
     openModal("Jeton personnalisé", `
       <div class="grid-3">
         <div class="field"><label>Nom</label><input id="ct-name" value="PNJ"></div>
@@ -397,6 +439,9 @@ const DM = (() => {
           <option value="0.5">Petit (½)</option><option value="1" selected>Moyen</option>
           <option value="2">Grand (2)</option><option value="3">Très grand (3)</option>
         </select></div>
+      </div>
+      <div class="field mt" style="grid-column:1/-1"><label>Image personnalisée (facultatif — recadrée en carré)</label>
+        <input type="file" id="ct-img" accept="image/*">
       </div>
       <label class="row tiny muted mt" style="cursor:pointer">
         <input type="checkbox" id="ct-showhp"> Afficher les PV au-dessus du jeton
@@ -410,7 +455,7 @@ const DM = (() => {
           name: modal.querySelector("#ct-name").value || "PNJ",
           hp, maxHp: hp,
           ac: +modal.querySelector("#ct-ac").value || 10,
-          icon: modal.querySelector("#ct-icon").value,
+          icon: uploadedImg ? "img:" + uploadedImg : modal.querySelector("#ct-icon").value,
           color: modal.querySelector("#ct-color").value,
           size: +modal.querySelector("#ct-size").value || 1,
           showHp: modal.querySelector("#ct-showhp").checked,
@@ -421,6 +466,16 @@ const DM = (() => {
         toast("Cliquez sur la carte pour placer le jeton");
       });
       modal.querySelector(".modal-actions").prepend(ok);
+      modal.querySelector("#ct-img").addEventListener("change", e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        fileToDataURL(file, dataUrl => {
+          uploadedImg = dataUrl;
+          modal.querySelector("#ct-icon").disabled = true;
+          modal.querySelector("#ct-icon").title = "Image personnalisée sélectionnée";
+          toast("Image chargée : elle sera utilisée comme jeton");
+        });
+      });
     });
   }
 
@@ -474,12 +529,19 @@ const DM = (() => {
       if (st.tool === "ping") {
         MapView.addPing(session, m, cell.x, cell.y, "MJ");
         MapView.renderPings(els.pingsLayer, session, m);
+        if (window.Sound) Sound.ping();
         return;
       }
-      if (st.tool === "select") return;
+      if (st.tool === "select") { startMarquee(ev, cell); return; }
       if (st.tool === "ruler") {
         st.rulerA = cell;
         showRuler(cell, cell);
+        try { els.wrap.setPointerCapture(ev.pointerId); } catch (e) {}
+        return;
+      }
+      if (st.tool === "gabarit") {
+        st.tplA = cell;
+        drawTemplate(cell, cell);
         try { els.wrap.setPointerCapture(ev.pointerId); } catch (e) {}
         return;
       }
@@ -493,11 +555,15 @@ const DM = (() => {
       const cell = MapView.pixelToCell(ev, rect);
       if (st.pending) { if (inMap(cell)) showGhost(cell); return; }
       if (st.tool === "ruler" && st.rulerA) { if (inMap(cell)) showRuler(st.rulerA, cell); return; }
+      if (st.tool === "gabarit" && st.tplA) { if (inMap(cell)) drawTemplate(st.tplA, cell); return; }
+      if (st.marquee) { updateMarquee(ev, rect); return; }
       if (!st.painting) return;
       paintCell(cell);
     });
     els.wrap.addEventListener("pointerup", () => {
       if (st.tool === "ruler" && st.rulerA) { st.rulerA = null; hideRuler(); }
+      if (st.tool === "gabarit") { st.tplA = null; }
+      if (st.marquee) { finishMarquee(); }
       if (st.painting) { st.painting = false; commit(); }
     });
     els.wrap.addEventListener("pointerleave", () => { if (st.pending) hideGhost(); });
@@ -654,6 +720,120 @@ const DM = (() => {
     });
   }
 
+  /* ===== Gabarits de sorts (cercles, cône, ligne) ===== */
+  function templateEl() {
+    let s = els.wrap.querySelector("#template-overlay");
+    if (!s) {
+      const m = map();
+      s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      s.id = "template-overlay";
+      s.style.cssText = "position:absolute;left:0;top:0;display:none;pointer-events:none;z-index:11";
+      s.setAttribute("width", m.cols * MapView.CELL);
+      s.setAttribute("height", m.rows * MapView.CELL);
+      els.wrap.appendChild(s);
+    }
+    return s;
+  }
+
+  function drawTemplate(a, b) {
+    const [shape, sizeStr] = st.tplShape.split(":");
+    const len = +sizeStr || 2;
+    const svg = templateEl();
+    const cx = c => c.x * MapView.CELL + MapView.CELL / 2;
+    const cy = c => c.y * MapView.CELL + MapView.CELL / 2;
+    let inner = "";
+    if (shape === "cercle") {
+      inner = `<circle cx="${cx(a)}" cy="${cy(a)}" r="${len * 2 * MapView.CELL}" fill="rgba(122,162,255,.16)" stroke="#7aa2ff" stroke-width="2" stroke-dasharray="6 4"/>`;
+    } else if (shape === "cone") {
+      const L = len * 2 * MapView.CELL;
+      const ang = Math.atan2(cy(b) - cy(a), cx(b) - cx(a));
+      const half = Math.PI / 4;
+      const p1 = [cx(a) + L * Math.cos(ang - half), cy(a) + L * Math.sin(ang - half)];
+      const p2 = [cx(a) + L * Math.cos(ang + half), cy(a) + L * Math.sin(ang + half)];
+      inner = `<polygon points="${cx(a)},${cy(a)} ${p1[0]},${p1[1]} ${p2[0]},${p2[1]}" fill="rgba(122,162,255,.16)" stroke="#7aa2ff" stroke-width="2" stroke-dasharray="6 4"/>`;
+    } else {
+      const L = len * 2 * MapView.CELL;
+      const w = MapView.CELL;
+      const ang = Math.atan2(cy(b) - cy(a), cx(b) - cx(a)) * 180 / Math.PI;
+      inner = `<rect x="${cx(a)}" y="${cy(a) - w / 2}" width="${L}" height="${w}" transform="rotate(${ang.toFixed(1)} ${cx(a)} ${cy(a)})" fill="rgba(122,162,255,.16)" stroke="#7aa2ff" stroke-width="2" stroke-dasharray="6 4"/>`;
+    }
+    svg.innerHTML = `<g>${inner}</g>`;
+    svg.style.display = "block";
+  }
+
+  function hideTemplate() {
+    if (!els.wrap) return;
+    const s = els.wrap.querySelector("#template-overlay");
+    if (s) s.style.display = "none";
+    st.tplA = null;
+  }
+
+  /* ===== Sélection multiple au rectangle (marquee) ===== */
+  function startMarquee(ev, cell) {
+    st.marquee = { x0: cell.x, y0: cell.y, x1: cell.x, y1: cell.y };
+    const g = marqueeEl();
+    g.style.display = "block";
+    updateMarqueeEl();
+    try { els.wrap.setPointerCapture(ev.pointerId); } catch (e) {}
+  }
+
+  function marqueeEl() {
+    let g = els.wrap.querySelector("#marquee-box");
+    if (!g) {
+      g = document.createElement("div");
+      g.id = "marquee-box";
+      g.style.cssText = "position:absolute;display:none;pointer-events:none;z-index:11;border:1px dashed #ffd166;background:rgba(255,209,102,.12)";
+      els.wrap.appendChild(g);
+    }
+    return g;
+  }
+
+  function updateMarquee(ev, rect) {
+    const c = MapView.pixelToCell(ev, rect);
+    st.marquee.x1 = c.x;
+    st.marquee.y1 = c.y;
+    updateMarqueeEl();
+  }
+
+  function updateMarqueeEl() {
+    const g = marqueeEl();
+    const mq = st.marquee;
+    const x = Math.min(mq.x0, mq.x1) * MapView.CELL;
+    const y = Math.min(mq.y0, mq.y1) * MapView.CELL;
+    const w = (Math.abs(mq.x1 - mq.x0) + 1) * MapView.CELL;
+    const h = (Math.abs(mq.y1 - mq.y0) + 1) * MapView.CELL;
+    g.style.left = x + "px";
+    g.style.top = y + "px";
+    g.style.width = w + "px";
+    g.style.height = h + "px";
+  }
+
+  function finishMarquee() {
+    const mq = st.marquee;
+    st.marquee = null;
+    const g = els.wrap.querySelector("#marquee-box");
+    if (g) g.style.display = "none";
+    const m = map();
+    const minX = Math.min(mq.x0, mq.x1), maxX = Math.max(mq.x0, mq.x1);
+    const minY = Math.min(mq.y0, mq.y1), maxY = Math.max(mq.y0, mq.y1);
+    const ids = session.tokens
+      .filter(t => t.mapId === m.id && t.x >= minX && t.x <= maxX && t.y >= minY && t.y <= maxY)
+      .map(t => t.id);
+    st.multiIds = ids;
+    els.tokensLayer.querySelectorAll(".token").forEach(el => {
+      el.classList.toggle("multi", ids.includes(el.dataset.tokenId));
+    });
+    st.selectedTokenId = ids.length === 1 ? ids[0] : null;
+    renderInspector();
+  }
+
+  function clearMulti() {
+    st.multiIds = [];
+    if (els.tokensLayer) {
+      els.tokensLayer.querySelectorAll(".token.multi").forEach(el => el.classList.remove("multi"));
+    }
+  }
+
   function placePending(cell) {
     const p = st.pending;
     const tok = {
@@ -663,6 +843,7 @@ const DM = (() => {
       monsterId: p.monsterId || null, characterId: p.characterId || null, conditions: [],
       showHp: p.showHp !== undefined ? p.showHp : p.kind === "pc",
       prop: p.prop || false,
+      loot: p.loot || null,
     };
     session.tokens.push(tok);
     st.selectedTokenId = tok.id;
@@ -677,21 +858,39 @@ const DM = (() => {
     ev.stopPropagation();
     const tk = session.tokens.find(t => t.id === el.dataset.tokenId);
     if (!tk) return;
+    if (!st.multiIds.includes(tk.id)) { st.multiIds = [tk.id]; }
     st.selectedTokenId = tk.id;
     try { el.setPointerCapture(ev.pointerId); } catch (e) {}
-    els.tokensLayer.querySelectorAll(".token").forEach(t => t.classList.toggle("selected", t.dataset.tokenId === tk.id));
+    els.tokensLayer.querySelectorAll(".token").forEach(t => {
+      t.classList.toggle("selected", t.dataset.tokenId === tk.id);
+      t.classList.toggle("multi", st.multiIds.includes(t.dataset.tokenId));
+    });
     renderInspector();
 
+    const group = st.multiIds.length > 1
+      ? st.multiIds.map(id => session.tokens.find(t => t.id === id)).filter(Boolean)
+      : [tk];
+    const origins = new Map(group.map(t => [t.id, { x: t.x, y: t.y }]));
     const rect = el.getBoundingClientRect();
     const offsetX = ev.clientX - rect.left;
     const offsetY = ev.clientY - rect.top;
     const move = e2 => {
       const wrap = els.tokensLayer.getBoundingClientRect();
       const m = map();
-      tk.x = Math.max(0, Math.min(m.cols - 1, Math.round((e2.clientX - offsetX - wrap.left) / MapView.CELL)));
-      tk.y = Math.max(0, Math.min(m.rows - 1, Math.round((e2.clientY - offsetY - wrap.top) / MapView.CELL)));
-      el.style.left = (tk.x * MapView.CELL) + "px";
-      el.style.top = (tk.y * MapView.CELL) + "px";
+      const nx = Math.max(0, Math.min(m.cols - 1, Math.round((e2.clientX - offsetX - wrap.left) / MapView.CELL)));
+      const ny = Math.max(0, Math.min(m.rows - 1, Math.round((e2.clientY - offsetY - wrap.top) / MapView.CELL)));
+      const dx = nx - origins.get(tk.id).x;
+      const dy = ny - origins.get(tk.id).y;
+      group.forEach(g => {
+        const o = origins.get(g.id);
+        g.x = Math.max(0, Math.min(m.cols - 1, o.x + dx));
+        g.y = Math.max(0, Math.min(m.rows - 1, o.y + dy));
+        const gel = els.tokensLayer.querySelector(`[data-token-id="${g.id}"]`);
+        if (gel) {
+          gel.style.left = (g.x * MapView.CELL) + "px";
+          gel.style.top = (g.y * MapView.CELL) + "px";
+        }
+      });
     };
     const up = () => {
       el.removeEventListener("pointermove", move);
@@ -704,10 +903,59 @@ const DM = (() => {
 
   function renderInspector() {
     if (!els.inspector) return;
-    const tk = session.tokens.find(t => t.id === st.selectedTokenId);
     const box = els.inspector;
+    if (st.multiIds && st.multiIds.length > 1) {
+      const group = st.multiIds.map(id => session.tokens.find(t => t.id === id)).filter(Boolean);
+      box.innerHTML = `
+        <h3>Sélection multiple</h3>
+        <div class="stack">
+          <div class="muted tiny">${group.length} jetons : ${group.map(t => esc(t.name)).join(", ")}</div>
+          <div class="row">
+            <input type="number" id="multi-dmg" placeholder="Dégâts / soins" style="width:110px">
+            <button class="small primary" id="multi-apply">Appliquer à tous</button>
+          </div>
+          <div class="row">
+            <button class="small" id="multi-combat">⚔️ Tous au combat</button>
+            <button class="small danger" id="multi-delete">🗑️ Supprimer tous</button>
+          </div>
+          <button class="small ghost" id="multi-clear">Désélectionner (Échap)</button>
+        </div>
+      `;
+      box.querySelector("#multi-apply").addEventListener("click", () => {
+        const v = +box.querySelector("#multi-dmg").value;
+        if (!v) return;
+        const deltas = new Map();
+        group.forEach(t => {
+          const before = t.hp;
+          t.hp = Math.max(0, Math.min(t.maxHp, t.hp - v));
+          deltas.set(t.id, t.hp - before);
+          syncTokenToCombatant(t);
+        });
+        commit(); redraw(); renderInspector();
+        group.forEach(t => {
+          const d = deltas.get(t.id);
+          if (d) MapView.showDamage(els.tokensLayer, t, d);
+          if (v > 0) { MapView.hitFlash(els.tokensLayer, t); if (window.Sound) Sound.hit(); }
+        });
+      });
+      box.querySelector("#multi-combat").addEventListener("click", () => {
+        group.forEach(t => addTokenToCombat(t));
+        toast("Jetons ajoutés au combat");
+      });
+      box.querySelector("#multi-delete").addEventListener("click", () => {
+        session.tokens = session.tokens.filter(t => !st.multiIds.includes(t.id));
+        st.selectedTokenId = null;
+        st.multiIds = [];
+        commit(); redraw(); renderInspector();
+      });
+      box.querySelector("#multi-clear").addEventListener("click", () => {
+        clearMulti(); renderInspector();
+      });
+      return;
+    }
+    const tk = session.tokens.find(t => t.id === st.selectedTokenId);
     if (!tk) {
-      box.innerHTML = `<h3>Jeton</h3><div class="empty">Sélectionnez un jeton sur la carte (outil 🖐️ Select).</div>`;
+      box.innerHTML = `<h3>Jeton</h3><div class="empty">Sélectionnez un jeton sur la carte (outil 🖐️ Select), ou tirez un rectangle pour en sélectionner plusieurs.</div>`;
       return;
     }
     box.innerHTML = `
@@ -726,6 +974,11 @@ const DM = (() => {
         <div class="row">
           <button class="small" id="insp-hide">${tk.hidden ? "👁️ Rendre visible" : "🙈 Masquer"}</button>
           <button class="small" id="insp-combat">⚔️ Ajouter au combat</button>
+          <button class="small" id="insp-photo" title="Utiliser une image personnalisée comme jeton">🖼️ Image</button>
+        </div>
+        <div class="row">
+          <button class="small" id="insp-loot" title="Attacher un butin : les joueurs pourront cliquer sur le jeton pour le ramasser">${tk.loot ? "✨ Modifier le butin" : "✨ Attacher un butin"}</button>
+          ${tk.loot ? '<button class="small danger" id="insp-loot-del">Retirer le butin</button>' : ""}
         </div>
         <div class="row">
           <label class="row tiny muted" style="cursor:pointer">
@@ -744,16 +997,24 @@ const DM = (() => {
       </div>
     `;
     box.querySelectorAll("[data-hp]").forEach(b => b.addEventListener("click", () => {
+      const before = tk.hp;
       tk.hp = Math.max(0, tk.hp + (+b.dataset.hp));
       syncTokenToCombatant(tk);
+      const delta = tk.hp - before;
       commit(); redraw(); renderInspector();
+      if (delta < 0) { MapView.showDamage(els.tokensLayer, tk, delta); MapView.hitFlash(els.tokensLayer, tk); if (window.Sound) Sound.hit(); }
+      else if (delta > 0) MapView.showDamage(els.tokensLayer, tk, delta);
     }));
     box.querySelector("#insp-apply").addEventListener("click", () => {
       const v = +box.querySelector("#insp-dmg").value;
       if (!v) return;
+      const before = tk.hp;
       tk.hp = Math.max(0, Math.min(tk.maxHp, tk.hp - v));
       syncTokenToCombatant(tk);
+      const delta = tk.hp - before;
       commit(); redraw(); renderInspector();
+      MapView.showDamage(els.tokensLayer, tk, delta);
+      if (v > 0) { MapView.hitFlash(els.tokensLayer, tk); if (window.Sound) Sound.hit(); }
     });
     box.querySelector("#insp-hide").addEventListener("click", () => {
       tk.hidden = !tk.hidden; commit(); redraw(); renderInspector();
@@ -763,6 +1024,21 @@ const DM = (() => {
     });
     box.querySelector("#insp-combat").addEventListener("click", () => {
       addTokenToCombat(tk);
+    });
+    box.querySelector("#insp-photo").addEventListener("click", () => {
+      openImageUploadModal(dataUrl => {
+        if (!dataUrl) return;
+        tk.icon = "img:" + dataUrl;
+        commit(); redraw(); renderInspector();
+        toast("Image du jeton mise à jour");
+      });
+    });
+    box.querySelector("#insp-loot").addEventListener("click", () => {
+      openLootEditModal(tk);
+    });
+    const ldel = box.querySelector("#insp-loot-del");
+    if (ldel) ldel.addEventListener("click", () => {
+      tk.loot = null; commit(); redraw(); renderInspector();
     });
     box.querySelector("#insp-name").addEventListener("change", e => {
       tk.name = e.target.value; commit(); redraw();
@@ -784,6 +1060,156 @@ const DM = (() => {
   function syncTokenToCombatant(tk) {
     const cbt = session.combatants.find(c => c.sourceTokenId === tk.id);
     if (cbt) cbt.hp = tk.hp;
+  }
+
+  /* ===== Image personnalisée de jeton (upload redimensionnée en 128px) ===== */
+  function fileToDataURL(file, done) {
+    if (typeof FileReader !== "function") { toast("Upload non supporté par ce navigateur", "error"); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const c = document.createElement("canvas");
+          c.width = 128; c.height = 128;
+          const ctx2 = c.getContext("2d");
+          const s = Math.min(img.width, img.height);
+          ctx2.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 128, 128);
+          done(c.toDataURL("image/jpeg", 0.82));
+        } catch (e) { done(String(reader.result)); }
+      };
+      img.onerror = () => done(String(reader.result));
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function openImageUploadModal(done) {
+    openModal("Image du jeton", `
+      <div class="muted tiny" style="margin-bottom:.6rem">Choisissez une image (portrait, illustration…) : elle sera recadrée en carré et réduite pour la carte.</div>
+      <input type="file" id="img-file" accept="image/*" style="width:100%">
+      <div id="img-preview" class="mt" style="text-align:center"></div>
+    `, (modal) => {
+      let picked = null;
+      const ok = document.createElement("button");
+      ok.className = "primary"; ok.textContent = "Utiliser cette image"; ok.disabled = true;
+      ok.addEventListener("click", () => {
+        if (picked) { modal.closest(".modal-backdrop").remove(); done(picked); }
+      });
+      modal.querySelector(".modal-actions").prepend(ok);
+      modal.querySelector("#img-file").addEventListener("change", e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        fileToDataURL(file, dataUrl => {
+          picked = dataUrl;
+          ok.disabled = false;
+          modal.querySelector("#img-preview").innerHTML = `<img src="${dataUrl}" alt="" style="width:96px;height:96px;border-radius:50%;border:2px solid var(--accent,#ffd166)">`;
+        });
+      });
+    });
+  }
+
+  function openLootEditModal(tk) {
+    openModal(`Butin — ${esc(tk.name)}`, `
+      <div class="muted tiny" style="margin-bottom:.6rem">Description du butin (visible par les joueurs qui cliquent sur le jeton). Astuce : utilisez 💰 Trésor &amp; butin pour un tirage aléatoire.</div>
+      <textarea id="loot-text" rows="5" placeholder="Ex : 120 po, une potion de soins, une dague ciselée…">${esc(tk.loot || "")}</textarea>
+    `, (modal) => {
+      const ok = document.createElement("button");
+      ok.className = "primary"; ok.textContent = "Attacher au jeton";
+      ok.addEventListener("click", () => {
+        const v = modal.querySelector("#loot-text").value.trim();
+        tk.loot = v || null;
+        commit(); modal.closest(".modal-backdrop").remove(); redraw(); renderInspector();
+        if (v) toast("Butin attaché : un badge ✨ apparaît sur le jeton");
+      });
+      modal.querySelector(".modal-actions").prepend(ok);
+    });
+  }
+
+  /* ===== Rencontre aléatoire ===== */
+  function crNum(cr) {
+    const v = String(cr == null ? "1" : cr);
+    if (v.includes("/")) {
+      const [a, b] = v.split("/").map(Number);
+      return b ? a / b : 1;
+    }
+    const n = parseFloat(v);
+    return isNaN(n) ? 1 : n;
+  }
+
+  function partyLevel() {
+    if (!session.characters.length) return 1;
+    return session.characters.reduce((s, pc) => s + (pc.level || 1), 0) / session.characters.length;
+  }
+
+  function freeCellFor(m, minDistFromPcs) {
+    const occupied = new Set(session.tokens.filter(t => t.mapId === m.id).map(t => `${t.x},${t.y}`));
+    const pcs = session.tokens.filter(t => t.mapId === m.id && t.kind === "pc");
+    for (let tries = 0; tries < 120; tries++) {
+      const x = Dice.rollDie(m.cols) - 1;
+      const y = Dice.rollDie(m.rows) - 1;
+      if (occupied.has(`${x},${y}`)) continue;
+      if (minDistFromPcs && pcs.some(p => Math.abs(p.x - x) + Math.abs(p.y - y) < minDistFromPcs)) continue;
+      return { x, y };
+    }
+    return { x: Dice.rollDie(m.cols) - 1, y: Dice.rollDie(m.rows) - 1 };
+  }
+
+  function randomEncounter() {
+    const m = map();
+    if (!m) return;
+    const lvl = partyLevel();
+    const pool = [...PRESET_MONSTERS, ...session.bestiary].filter(mon => crNum(mon.cr) <= lvl + 2);
+    if (!pool.length) { toast("Aucune créature adaptée au niveau du groupe", "error"); return; }
+    const groups = 1 + Dice.rollDie(2) - 1;
+    let placed = 0;
+    for (let g = 0; g < groups; g++) {
+      const mon = pool[Dice.rollDie(pool.length) - 1];
+      const n = 1 + Dice.rollDie(Math.min(3, Math.ceil(crNum(mon.cr) * 2 + 1))) - 1 + (crNum(mon.cr) <= 0.5 ? 1 : 0);
+      for (let i = 0; i < n; i++) {
+        const cell = freeCellFor(m, 5);
+        session.tokens.push({
+          id: Store.uid("tok"), mapId: m.id, x: cell.x, y: cell.y,
+          name: n > 1 ? `${mon.name} ${i + 1}` : mon.name,
+          kind: "monster", hp: mon.hp, maxHp: mon.hp, ac: mon.ac,
+          icon: hasMonsterPortrait(mon.id) ? "portrait:" + mon.id : mon.icon,
+          color: mon.color, size: mon.size === "G" ? 2 : mon.size === "P" ? 0.7 : 1,
+          hidden: false, monsterId: mon.id, characterId: null,
+          conditions: [], showHp: false, prop: false, loot: null,
+        });
+        placed++;
+      }
+    }
+    if (window.Sound) Sound.ping();
+    commit(); redraw();
+    toast(`🎲 Rencontre : ${placed} créature(s) placée(s) ! Ajoutez-les au combat depuis ⚔️ Combat.`);
+  }
+
+  /* ===== Trésor & butin ===== */
+  function openTreasureModal() {
+    const m = map();
+    if (!m) return;
+    const t = rollTreasure(partyLevel());
+    const text = `${t.coins}. Autres trouvailles : ${t.items.join(" ; ")}.`;
+    openModal("💰 Trésor tiré", `
+      <div class="stack">
+        <div class="card"><div class="tiny muted">Pièces</div><strong>${esc(t.coins)}</strong></div>
+        <div class="card"><div class="tiny muted">Trouvailles</div><ul class="muted">${t.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul></div>
+        <div class="muted tiny">Placez un coffre sur la carte : les joueurs cliqueront dessus pour découvrir le butin.</div>
+      </div>
+    `, (modal) => {
+      const ok = document.createElement("button");
+      ok.className = "primary"; ok.textContent = "🗺️ Placer le coffre";
+      ok.addEventListener("click", () => {
+        modal.closest(".modal-backdrop").remove();
+        setPending({
+          kind: "npc", prop: false, showHp: false, name: "Coffre au trésor",
+          hp: 1, maxHp: 1, ac: 10, icon: "asset:coffre", color: "#7a5a24",
+          size: 1, loot: text,
+        });
+      });
+      modal.querySelector(".modal-actions").prepend(ok);
+    });
   }
 
   /* ================= ONGLET BESTIAIRE ================= */
@@ -1132,6 +1558,7 @@ const DM = (() => {
         c.hp = Math.max(0, Math.min(c.maxHp, c.hp + delta));
         if (c.sourceTokenId) { const tk = session.tokens.find(t => t.id === c.sourceTokenId); if (tk) tk.hp = c.hp; }
         if (c.characterId) { const pc = session.characters.find(p => p.id === c.characterId); if (pc) pc.hpCurrent = c.hp; }
+        if (delta < 0 && window.Sound) Sound.hit();
         commit(); renderInitList(listEl);
       };
       row.querySelectorAll("[data-dmg]").forEach(b => b.addEventListener("click", () => applyHp(+b.dataset.dmg)));
@@ -1202,10 +1629,12 @@ const DM = (() => {
       list.appendChild(item);
     });
     content.querySelector("#btn-add-pc").addEventListener("click", () => {
-      const pc = Player.createCharacter();
-      session.characters.push(pc);
-      commit();
-      Player.openSheetEditor(pc, () => { commit(); renderPlayersTab(content); });
+      Player.openCharacterWizard(pc => {
+        session.characters.push(pc);
+        commit();
+        renderPlayersTab(content);
+        toast("Personnage créé ! Placez son jeton depuis l'onglet Cartes.");
+      });
     });
   }
 
@@ -1251,6 +1680,9 @@ const DM = (() => {
     scope.querySelectorAll("[data-d20]").forEach(b => b.addEventListener("click", () => {
       const r = Dice.d20(b.dataset.d20);
       const crit = r.kept === 20, fail = r.kept === 1;
+      if (window.Sound) {
+        if (crit) Sound.crit(); else if (fail) Sound.fail(); else Sound.dice();
+      }
       addRollLog(who, `d20 ${b.dataset.d20}${r.dropped != null ? ` (${r.rolls.join(" vs ")})` : ""}`, { total: r.kept, detail: r.rolls.join(", ") }, crit, fail);
       toast(`${b.dataset.d20} : ${r.kept}${crit ? " ⭐ CRITIQUE !" : fail ? " 💀 Échec critique !" : ""}`);
       rerenderRollLogs();
@@ -1267,6 +1699,9 @@ const DM = (() => {
     const r = Dice.roll(notation);
     const crit = notation.includes("d20") && r.parts.some(p => p.kind === "dice" && p.sides === 20 && p.rolls.includes(20));
     const fail = notation.includes("d20") && r.parts.some(p => p.kind === "dice" && p.sides === 20 && p.rolls.includes(1));
+    if (window.Sound) {
+      if (crit) Sound.crit(); else if (fail) Sound.fail(); else Sound.dice();
+    }
     addRollLog(who, notation, r, crit, fail);
     toast(`${notation} → ${r.total} ${r.detail}`);
     rerenderRollLogs();

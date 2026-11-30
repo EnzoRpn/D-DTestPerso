@@ -12,6 +12,19 @@ python3 -m http.server 4242
 # puis ouvrir http://localhost:4242
 ```
 
+### Multijoueur multi-appareils (optionnel, v6.0)
+
+Pour partager les campagnes en direct entre plusieurs appareils (MJ sur un PC, joueurs sur téléphone/tablette), utilisez le serveur Node fourni (zéro dépendance) :
+
+```bash
+cd D-DTestPerso
+node server.js 4242
+# MJ   : http://localhost:4242/#/dm/<campagne>
+# Autres appareils sur le même Wi-Fi : http://<ip-du-pc>:4242
+```
+
+Chaque sauvegarde est diffusée en temps réel (SSE) et mise en miroir dans `data-sessions.json`. Sans ce serveur, tout fonctionne comme avant (localStorage local).
+
 Si le port 4242 est déjà occupé, deux options :
 
 ```bash
@@ -61,6 +74,24 @@ python3 -m http.server 0
 
 Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https://game-icons.net/) sous licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) — voir `assets/icons/LICENSE.md`. Les textures de terrain sont générées procéduralement (aucune image externe requise).
 
+## Nouveautés v6.0 — les 13 fonctionnalités
+
+| # | Fonctionnalité | Où la trouver |
+|---|---|---|
+| 1 | **Sons de dés, critique, échec, pings + ambiance sonore par thème** (Web Audio, zéro fichier) | Bouton 🔊 dans la barre du haut (couper/rétablir) ; sons automatiques aux lancers et pings |
+| 2 | **Animations de combat : dégâts flottants + flash/secousse du jeton** | Inspecteur (−1, −5, champ Dégâts) et tracker de combat : chaque PV perdu s'affiche en rouge au-dessus du jeton |
+| 3 | **Assistant de création de personnage en 4 étapes + 3 héros pré-tirés** (Guerrier nain, Mage elfe, Roublard humain) | Mode Joueur → « Créer mon personnage » ; aussi côté MJ (👥 Personnages) |
+| 4 | **Export PDF de la fiche** | Onglet Fiche → bouton 🖨️ Imprimer / PDF (choisir « Enregistrer au format PDF ») |
+| 5 | **Sélection multiple au rectangle** (déplacement de groupe, dégâts de groupe) | Outil 🖐️ Select : clic-glisser sur le vide pour dessiner un rectangle ; panneau « Sélection multiple » à droite |
+| 6 | **Gabarits de sorts** : cercles 3/6/9 m, cônes, lignes | Outil 🎯 Gabarit + sélecteur de forme au-dessus de la carte ; le gabarit reste affiché, Échap le masque |
+| 7 | **Rencontres aléatoires** adaptées au niveau du groupe | Bouton 🎲 Rencontre au-dessus de la carte (créatures placées loin des PJ) |
+| 8 | **Trésors & butin** (tables inspirées du DMG) | Bouton 💰 Trésor → tirage → coffre posable ; badge ✨ sur le jeton ; les joueurs cliquent dessus pour ramasser |
+| 9 | **Musique d'ambiance par thème** de carte (drone synthétisé) | Automatique à l'ouverture d'une carte ; bouton 🔊 pour couper |
+| 10 | **Météo & heure** : jour, crépuscule, nuit, pluie, orage (éclairs), neige | Sélecteur 🌦️ au-dessus de la carte (teinte + effets côté MJ **et** joueurs) |
+| 11 | **Serveur Node multi-appareils** (SSE, zéro dépendance) | `node server.js 4242` — voir « Lancement » ; indicateur 📱 dans le pied de page |
+| 12 | **Sauvegardes horodatées automatiques** (toutes les 12 h, 8 conservées) + restauration | Accueil → panneau 💾 Sauvegardes (sauvegarde manuelle, restauration, suppression) |
+| 13 | **Images de jetons personnalisées** (upload, recadrage carré auto) | Inspecteur de jeton → 🖼️ Image ; ou ➕ Jeton personnalisé → champ Image |
+
 ## Illustrations générées (v5.0)
 
 - **15 portraits de monstres** peints (gobelin, orc, kobold, squelette, zombie, loup, ogre, troll, liche, dragon jeune, araignée, mimique, bandit, clerc ogre, golem) : vignettes dans le bestiaire, grand portrait dans la fiche, et **jeton photo sur la carte** au placement. Générés par IA, libres d'usage.
@@ -77,9 +108,10 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 
 ## Vérifier sa version
 
-Un badge de version (ex. **v3.1**) est affiché en haut à droite de l'application. S'il n'apparaît pas, vous exécutez une ancienne copie : faites **Ctrl+F5** (vide le cache), ou re-clonnez le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v6.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 
-- Le multijoueur en temps réel (plusieurs appareils) nécessiterait un backend ; la version actuelle est pensée pour une table partageant un écran ou un navigateur, avec export/import pour le partage hors-ligne.
-- Les comptes sont locaux au navigateur : la sauvegarde « par compte » partage le même `localStorage` sur une machine donnée (les données ne se synchronisent pas entre appareils).
+- Sans le serveur Node (`node server.js`), les données restent locales à chaque navigateur (export/import JSON pour partager hors-ligne).
+- La synchronisation temps réel est en « dernier écrit, premier servi » : évitez que deux personnes modifient exactement le même élément en même temps.
+- Les comptes sont locaux au navigateur (les données « par compte » partagent le même `localStorage` sur une machine donnée).

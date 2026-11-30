@@ -3,6 +3,8 @@
 
 const Store = (() => {
   const KEY = "gs-dnd-sessions";
+  const BACKUPS_KEY = "gs-dnd-backups";
+  const BACKUP_INTERVAL = 12 * 3600 * 1000; // auto toutes les 12 h
   let cache = null;
 
   function migrateSession(s) {
@@ -15,7 +17,7 @@ const Store = (() => {
       if (t.prop === undefined) t.prop = false;
     });
     if (!Array.isArray(s.maps)) s.maps = [];
-    s.maps.forEach(m => { if (!m.theme) m.theme = "donjon"; });
+    s.maps.forEach(m => { if (!m.theme) m.theme = "donjon"; if (!m.weather) m.weather = "jour"; });
     return s;
   }
 
@@ -29,11 +31,65 @@ const Store = (() => {
     if (!cache.sessions) cache.sessions = [];
     if (!cache.globalDiceLog) cache.globalDiceLog = [];
     cache.sessions.forEach(migrateSession);
+    maybeAutoBackup();
     return cache;
   }
 
   function save() {
     localStorage.setItem(KEY, JSON.stringify(cache));
+  }
+
+  /* ===== Sauvegardes horodatées (max 8, auto toutes les 12 h) ===== */
+  function backupAll(label) {
+    try {
+      const list = JSON.parse(localStorage.getItem(BACKUPS_KEY) || "[]");
+      list.unshift({ id: uid("bk"), t: Date.now(), label: label || "manuel", data: JSON.parse(JSON.stringify(cache)) });
+      while (list.length > 8) list.pop();
+      localStorage.setItem(BACKUPS_KEY, JSON.stringify(list));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function maybeAutoBackup() {
+    try {
+      const list = JSON.parse(localStorage.getItem(BACKUPS_KEY) || "[]");
+      const lastAuto = list.find(b => b.label === "auto");
+      if (!lastAuto || Date.now() - lastAuto.t > BACKUP_INTERVAL) backupAll("auto");
+    } catch (e) {}
+  }
+
+  function listBackups() {
+    try { return JSON.parse(localStorage.getItem(BACKUPS_KEY) || "[]"); } catch (e) { return []; }
+  }
+
+  function restoreBackup(id) {
+    const b = listBackups().find(x => x.id === id);
+    if (!b) return false;
+    localStorage.setItem(KEY, JSON.stringify(b.data));
+    cache = null;
+    loadAll();
+    return true;
+  }
+
+  function deleteBackup(id) {
+    try {
+      const list = listBackups().filter(b => b.id !== id);
+      localStorage.setItem(BACKUPS_KEY, JSON.stringify(list));
+    } catch (e) {}
+  }
+
+  /* ===== Export/import complet (synchronisation multi-appareils) ===== */
+  function exportAll() {
+    return JSON.parse(JSON.stringify(loadAll()));
+  }
+
+  function importAll(data) {
+    if (!data || !Array.isArray(data.sessions)) return false;
+    cache = data;
+    if (!cache.globalDiceLog) cache.globalDiceLog = [];
+    cache.sessions.forEach(migrateSession);
+    try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) {}
+    return true;
   }
 
   function uid(prefix) {
@@ -124,6 +180,7 @@ const Store = (() => {
   return {
     loadAll, save, uid, listSessions, getSession, createSession,
     createMapObject, deleteSession, updateSession, exportSession, importSession,
+    backupAll, listBackups, restoreBackup, deleteBackup, exportAll, importAll,
   };
 })();
 

@@ -10,15 +10,32 @@
   const helpBtn = document.getElementById("btn-help");
   if (helpBtn) helpBtn.addEventListener("click", openHelp);
 
+  const muteBtn = document.getElementById("btn-mute");
+  if (muteBtn) {
+    const updateMute = () => { muteBtn.textContent = (window.Sound && Sound.isMuted()) ? "🔇" : "🔊"; };
+    updateMute();
+    muteBtn.addEventListener("click", () => {
+      if (!window.Sound) return;
+      Sound.toggleMute();
+      updateMute();
+      toast(Sound.isMuted() ? "Sons coupés" : "Sons activés");
+    });
+  }
+
   function openHelp() {
     openModal("❓ Aide & raccourcis", `
       <div class="help-row"><span>Quitter un mode (placement, outil, ping…)</span><span><kbd>Échap</kbd></span></div>
       <div class="help-row"><span>Annuler la dernière retouche de carte</span><span><kbd>Ctrl</kbd> + <kbd>Z</kbd></span></div>
       <div class="help-row"><span>Effacer le terrain sous le curseur</span><span><kbd>Clic droit</kbd></span></div>
       <div class="help-row"><span>Peindre / déplacer au clic-glisser</span><span><kbd>Clic gauche</kbd></span></div>
+      <div class="help-row"><span>Sélectionner plusieurs jetons (déplacement ou dégâts de groupe)</span><span>outil 🖐️ Select + rectangle</span></div>
+      <div class="help-row"><span>Zone de sort (cercles, cône, ligne)</span><span>outil 🎯 Gabarit</span></div>
       <div class="help-row"><span>Mesurer une distance sur la carte</span><span>outil 📏 Mesure</span></div>
+      <div class="help-row"><span>Sons (dés, critique, ambiance)</span><span>bouton 🔊 de la barre du haut</span></div>
+      <div class="help-row"><span>Météo & heure de la carte</span><span>sélecteur 🌦️ au-dessus de la carte</span></div>
+      <div class="help-row"><span>Rencontre aléatoire / trésor</span><span>boutons 🎲 et 💰 au-dessus de la carte</span></div>
       <div class="help-row"><span>Valider un champ / créer une campagne</span><span><kbd>Entrée</kbd></span></div>
-      <p class="muted tiny mt">Vos données sont enregistrées automatiquement dans ce navigateur (localStorage). Utilisez ⬇️ Exporter pour les sauvegarder ou les partager.</p>
+      <p class="muted tiny mt">Vos données sont enregistrées automatiquement dans ce navigateur (localStorage), avec une sauvegarde de sécurité toutes les 12 heures (voir 💾 Sauvegardes sur l'accueil). Lancez <code>node server.js</code> pour jouer à plusieurs appareils en temps réel.</p>
     `);
   }
 
@@ -101,10 +118,19 @@
         <div id="sessions-list"></div>
         <input type="file" id="home-import-file" accept=".json" class="hidden">
       </div>
+      <div class="panel" id="backups" style="max-width:900px;margin:0 auto 2rem">
+        <div class="panel-title">
+          <h3>💾 Sauvegardes</h3>
+          <button class="small primary" id="btn-backup-now">Sauvegarder maintenant</button>
+        </div>
+        <div class="muted tiny" style="margin-bottom:.6rem">Une sauvegarde automatique est créée toutes les 12 heures (8 conservées). En cas de souci, restaurez-en une ci-dessous — la situation actuelle sera remplacée.</div>
+        <div id="backups-list"></div>
+      </div>
       <div class="app-footer">
-        🐉 Griffes &amp; Sortilèges — v5.0 · Icônes de jeu par
+        🐉 Griffes &amp; Sortilèges — v6.0 · Icônes de jeu par
         <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0) ·
-        Illustration d'accueil générée par IA · Règles inspirées du SRD 5.1 (CC BY 4.0)
+        Illustrations générées par IA · Règles inspirées du SRD 5.1 (CC BY 4.0) ·
+        <span id="sync-indicator" title="Lancez « node server.js » pour synchroniser plusieurs appareils en temps réel">📱 Multi-appareils : inactif</span>
       </div>
     `;
 
@@ -162,7 +188,62 @@
       };
       reader.readAsText(file);
     });
+
+    const syncInd = app().querySelector("#sync-indicator");
+    if (syncInd && window.Sync && Sync.isActive()) syncInd.textContent = "📱 Multi-appareils : actif";
+
+    const renderBackups = () => {
+      const bList = app().querySelector("#backups-list");
+      if (!bList) return;
+      const backups = Store.listBackups();
+      bList.innerHTML = backups.length ? "" : `<div class="empty">Aucune sauvegarde pour l'instant.</div>`;
+      backups.forEach(b => {
+        const item = document.createElement("div");
+        item.className = "list-item";
+        item.innerHTML = `
+          <div class="grow">
+            <strong>${new Date(b.t).toLocaleString("fr-FR")}</strong>
+            <div class="tiny muted">${b.label === "auto" ? "🤖 automatique" : "🖐️ manuelle"} · ${b.data.sessions ? b.data.sessions.length : 0} campagne(s)</div>
+          </div>
+          <button class="small" data-restore="1">Restaurer</button>
+          <button class="small danger" data-del="1" title="Supprimer">🗑️</button>
+        `;
+        item.querySelector("[data-restore]").addEventListener("click", () => {
+          if (!confirm("Restaurer cette sauvegarde ? La situation actuelle sera remplacée.")) return;
+          if (Store.restoreBackup(b.id)) { toast("Sauvegarde restaurée"); route(); }
+          else toast("Restauration impossible", "error");
+        });
+        item.querySelector("[data-del]").addEventListener("click", () => {
+          Store.deleteBackup(b.id);
+          renderBackups();
+        });
+        bList.appendChild(item);
+      });
+    };
+    renderBackups();
+    app().querySelector("#btn-backup-now").addEventListener("click", () => {
+      if (Store.backupAll("manuel")) { toast("Sauvegarde créée"); renderBackups(); }
+      else toast("Sauvegarde impossible", "error");
+    });
   }
+
+  /* Synchronisation multi-appareils : on re-affiche la vue quand un autre
+     appareil a modifié les campagnes (sauf pendant une saisie). */
+  let syncRenderTimer = null;
+  window.addEventListener("sync-update", ev => {
+    const d = ev.detail || {};
+    if (window.Sync && d.from === Sync.clientId) return;
+    if (d.type === "sessions" && d.data && Store.importAll(d.data)) {
+      const active = document.activeElement;
+      if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) return;
+      clearTimeout(syncRenderTimer);
+      syncRenderTimer = setTimeout(() => route(), 700);
+    }
+  });
+  window.addEventListener("sync-ready", () => {
+    const el = document.getElementById("sync-indicator");
+    if (el) el.textContent = "📱 Multi-appareils : actif";
+  });
 
   document.getElementById("brand").addEventListener("click", () => { location.hash = "#/"; });
   window.addEventListener("hashchange", route);

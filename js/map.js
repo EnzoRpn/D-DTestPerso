@@ -396,6 +396,7 @@ const MapView = (() => {
         + (tk.kind === "pc" ? " pc" : "")
         + (tk.prop ? " prop" : "")
         + (tk.hidden ? " hidden-token" : "")
+        + (tk.loot ? " has-loot" : "")
         + (opts.selectedId === tk.id ? " selected" : "");
       el.style.width = size + "px";
       el.style.height = size + "px";
@@ -412,6 +413,7 @@ const MapView = (() => {
       el.innerHTML = `${tokenIconHTML(tk)}
         ${hpBar}
         ${hpTag}
+        ${tk.loot ? '<div class="loot-badge" title="Butin à ramasser">✨</div>' : ""}
         <div class="token-label">${esc(tk.name)}</div>`;
       layer.appendChild(el);
     }
@@ -451,5 +453,45 @@ const MapView = (() => {
 
   function setTextureReadyCallback(fn) { onTextureReady = fn; }
 
-  return { CELL, PING_MS, THEMES, theme, cellKey, hash2, drawTerrain, drawFogLayer, renderTokens, shouldShowHp, addPing, renderPings, pixelToCell, setTextureReadyCallback };
+  /* ===== Effets visuels : dégâts flottants, flash de coup, météo ===== */
+  function showDamage(layer, tk, delta) {
+    if (!layer || !delta) return;
+    const el = document.createElement("div");
+    el.className = "float-dmg " + (delta < 0 ? "dmg" : "heal");
+    el.textContent = (delta > 0 ? "+" : "") + delta;
+    el.style.left = (tk.x * CELL + CELL * (tk.size || 1) / 2) + "px";
+    el.style.top = (tk.y * CELL) + "px";
+    layer.appendChild(el);
+    setTimeout(() => { try { el.remove(); } catch (e) {} }, 1300);
+  }
+
+  function hitFlash(layer, tk) {
+    if (!layer) return;
+    const el = layer.querySelector(`[data-token-id="${tk.id}"]`);
+    if (!el) return;
+    el.classList.add("token-hit");
+    setTimeout(() => el.classList.remove("token-hit"), 500);
+  }
+
+  const WEATHERS = {
+    jour: "☀️ Jour", crepuscule: "🌆 Crépuscule", nuit: "🌙 Nuit",
+    pluie: "🌧️ Pluie", orage: "⛈️ Orage", neige: "❄️ Neige",
+  };
+
+  function renderWeather(el, map) {
+    if (!el) return;
+    const w = map.weather || "jour";
+    el.className = "weather-layer weather-" + w;
+    if (w === "pluie" || w === "orage") {
+      let drops = "";
+      for (let i = 0; i < 60; i++) {
+        drops += `<span class="drop" style="left:${Math.random() * 100}%;animation-delay:${(Math.random() * 1.2).toFixed(2)}s;animation-duration:${(0.7 + Math.random() * 0.5).toFixed(2)}s"></span>`;
+      }
+      el.innerHTML = `<div class="rain">${drops}</div>` + (w === "orage" ? '<div class="lightning"></div>' : "");
+    } else {
+      el.innerHTML = "";
+    }
+  }
+
+  return { CELL, PING_MS, THEMES, WEATHERS, theme, cellKey, hash2, drawTerrain, drawFogLayer, renderTokens, shouldShowHp, addPing, renderPings, pixelToCell, setTextureReadyCallback, showDamage, hitFlash, renderWeather };
 })();
