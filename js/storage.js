@@ -11,13 +11,31 @@ const Store = (() => {
     if (s.owner === undefined) s.owner = null;
     if (!Array.isArray(s.pings)) s.pings = [];
     if (s.showMonsterHp === undefined) s.showMonsterHp = true;
+    if (!Array.isArray(s.characters)) s.characters = [];
+    if (!Array.isArray(s.bestiary)) s.bestiary = [];
+    if (!Array.isArray(s.combatants)) s.combatants = [];
+    if (!s.combat || typeof s.combat !== "object") s.combat = { active: false, round: 0, turnIndex: 0 };
+    if (!Array.isArray(s.diceLog)) s.diceLog = [];
+    if (s.activeMapId === undefined) s.activeMapId = null;
+    if (typeof s.notes !== "string") s.notes = "";
     if (!Array.isArray(s.tokens)) s.tokens = [];
     s.tokens.forEach(t => {
       if (t.showHp === undefined) t.showHp = t.kind === "pc";
       if (t.prop === undefined) t.prop = false;
+      if (t.vision === undefined) t.vision = 6;
+      if (!Array.isArray(t.conditions)) t.conditions = [];
     });
     if (!Array.isArray(s.maps)) s.maps = [];
-    s.maps.forEach(m => { if (!m.theme) m.theme = "donjon"; if (!m.weather) m.weather = "jour"; });
+    s.maps.forEach(m => {
+      if (!m.theme) m.theme = "donjon";
+      if (!m.weather) m.weather = "jour";
+      if (m.light === undefined) m.light = true;
+    });
+    if (!Array.isArray(s.chat)) s.chat = [];
+    if (!Array.isArray(s.chronicle)) s.chronicle = [];
+    if (!Array.isArray(s.handouts)) s.handouts = [];
+    if (!Array.isArray(s.musicLib)) s.musicLib = [];
+    if (s.music === undefined) s.music = null;
     return s;
   }
 
@@ -92,6 +110,34 @@ const Store = (() => {
     return true;
   }
 
+  /* Fusion par id (synchro v7) : seules les sessions reçues sont remplacées.
+     - __deleted -> la session est retirée localement
+     - une session identique n'est pas réécrite (évite les re-rendus inutiles)
+     Retourne true si quelque chose a changé. */
+  function importSessions(upserts) {
+    if (!Array.isArray(upserts) || !upserts.length) return false;
+    const all = loadAll();
+    let changed = false;
+    for (const up of upserts) {
+      if (!up || !up.id) continue;
+      const i = all.sessions.findIndex(s => s.id === up.id);
+      if (up.__deleted) {
+        if (i >= 0) { all.sessions.splice(i, 1); changed = true; }
+        continue;
+      }
+      migrateSession(up);
+      if (i >= 0) {
+        if (JSON.stringify(all.sessions[i]) === JSON.stringify(up)) continue;
+        all.sessions[i] = up;
+      } else {
+        all.sessions.push(up);
+      }
+      changed = true;
+    }
+    if (changed) save();
+    return changed;
+  }
+
   function uid(prefix) {
     return (prefix || "id") + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
   }
@@ -120,6 +166,11 @@ const Store = (() => {
       activeMapId: null,
       pings: [],
       showMonsterHp: true,
+      chat: [],
+      chronicle: [],
+      handouts: [],
+      musicLib: [],
+      music: null,
       owner: localStorage.getItem("gs-current-user") || null,
     };
     const map = createMapObject("Salle du départ", 30, 20);
@@ -180,7 +231,7 @@ const Store = (() => {
   return {
     loadAll, save, uid, listSessions, getSession, createSession,
     createMapObject, deleteSession, updateSession, exportSession, importSession,
-    backupAll, listBackups, restoreBackup, deleteBackup, exportAll, importAll,
+    backupAll, listBackups, restoreBackup, deleteBackup, exportAll, importAll, importSessions,
   };
 })();
 

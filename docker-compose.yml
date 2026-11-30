@@ -1,0 +1,13 @@
+# ===== docker-compose.yml — Griffes & Sortilèges v7 =====
+# Lancement :  docker compose up -d --build
+# L'application est alors sur http://<ip-de-la-machine>:4242/
+# Les données (SQLite + fichiers) restent dans ./data — sauvegarder ce dossier suffit.
+services:
+  griffes:
+    build: .
+    container_name: griffes-sortileges
+    ports:
+      - "4242:4242"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

@@ -638,3 +638,44 @@ kbd {
   .hpbar { border: 1px solid #999; }
   .hpbar > div { background: #444 !important; }
 }
+
+/* ===== v7.0 : chat, chronique, handouts, musique, éclairage, états ===== */
+.token.dead { filter: grayscale(1) brightness(.6); }
+.token.dead::after {
+  content: "☠️";
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.3em; pointer-events: none;
+}
+.chip-x { background: none; border: none; color: inherit; cursor: pointer; font-size: .68rem; padding: 0 0 0 .12rem; }
+.chip-x:hover { color: #ff8a80; }
+.chat-log {
+  height: 230px; overflow-y: auto;
+  border: 1px solid rgba(255,255,255,.12); border-radius: 10px;
+  background: rgba(0,0,0,.25); padding: .4rem;
+  display: flex; flex-direction: column; gap: .35rem;
+}
+.chat-msg { max-width: 88%; }
+.chat-msg .chat-who { font-size: .68rem; opacity: .75; margin-bottom: .1rem; }
+.chat-msg .chat-text {
+  background: rgba(255,255,255,.07); border-radius: 10px;
+  padding: .35rem .6rem; display: inline-block; white-space: pre-wrap;
+  word-break: break-word;
+}
+.chat-msg.mj .chat-text { border: 1px solid rgba(255,209,102,.45); background: rgba(255,209,102,.10); }
+.chat-msg.me { align-self: flex-end; text-align: right; }
+.stats-row {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .3rem .2rem;
+  border-bottom: 1px dashed rgba(255,255,255,.08);
+}
+.chronicle-entry {
+  display: flex; gap: .6rem; align-items: flex-start;
+  padding: .5rem .2rem;
+  border-bottom: 1px solid rgba(255,255,255,.07);
+}
+.chron-icon { font-size: 1.1rem; flex: none; width: 1.4rem; text-align: center; }
+.handout-thumb {
+  width: 44px; height: 44px; object-fit: cover; flex: none;
+  border-radius: 8px; border: 1px solid rgba(255,255,255,.15);
+}

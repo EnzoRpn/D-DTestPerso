@@ -258,11 +258,22 @@ const Player = (() => {
           <h2>🛡️ Bienvenue, aventurier !</h2>
           <p class="muted">Cette campagne n'a pas encore de personnage. Créez le vôtre pour rejoindre la table.</p>
           <button class="primary" id="btn-create-first">⚔️ Créer mon personnage</button>
+          <button id="btn-import-first">⬆️ Importer un JSON</button>
           <p class="tiny muted mt">Ou revenez à <a href="#/">l'accueil</a> pour choisir une autre campagne.</p>
         </div>`;
       container.querySelector("#btn-create-first").addEventListener("click", () => {
         openCharacterWizard(pc => {
           session.characters.push(pc);
+          chronicleJoin(pc);
+          charId = pc.id;
+          Store.save();
+          render();
+        });
+      });
+      container.querySelector("#btn-import-first").addEventListener("click", () => {
+        openImportCharacterModal(pc => {
+          session.characters.push(pc);
+          chronicleJoin(pc);
           charId = pc.id;
           Store.save();
           render();
@@ -276,7 +287,14 @@ const Player = (() => {
       return;
     }
     localStorage.setItem("gs-last-char-" + session.id, charId);
+    followMusic();
     renderMain();
+  }
+
+  function chronicleJoin(pc) {
+    session.chronicle = session.chronicle || [];
+    session.chronicle.unshift({ t: Date.now(), icon: "🧝", text: `${pc.name} rejoint la campagne (${pc.race} ${pc.className} niv. ${pc.level})` });
+    if (session.chronicle.length > 200) session.chronicle = session.chronicle.slice(0, 200);
   }
 
   function renderCharPicker() {
@@ -286,6 +304,7 @@ const Player = (() => {
         <div class="stack" id="char-options"></div>
         <div class="row mt">
           <button class="primary" id="btn-new-char">+ Créer un nouveau personnage</button>
+          <button id="btn-import-char">⬆️ Importer un JSON</button>
         </div>
       </div>`;
     const opts = container.querySelector("#char-options");
@@ -306,6 +325,16 @@ const Player = (() => {
     container.querySelector("#btn-new-char").addEventListener("click", () => {
       openCharacterWizard(pc => {
         session.characters.push(pc);
+        chronicleJoin(pc);
+        Store.save();
+        charId = pc.id;
+        render();
+      });
+    });
+    container.querySelector("#btn-import-char").addEventListener("click", () => {
+      openImportCharacterModal(pc => {
+        session.characters.push(pc);
+        chronicleJoin(pc);
         Store.save();
         charId = pc.id;
         render();
@@ -320,6 +349,7 @@ const Player = (() => {
       ["map", "🗺️ Carte"],
       ["dice", "🎲 Dés"],
       ["spells", "✨ Sorts & Attaques"],
+      ["table", "💬 Table"],
     ];
     const caShown = (pc.armor || pc.shield) ? armorAC(pc) : pc.ac;
     container.innerHTML = `
@@ -348,6 +378,8 @@ const Player = (() => {
     else if (tab === "map") renderMap(content, pc);
     else if (tab === "dice") renderDice(content, pc);
     else if (tab === "spells") renderSpells(content, pc);
+    else if (tab === "table") renderTable(content, pc);
+    checkNewHandouts();
   }
 
   /* ---------- Fiche ---------- */
@@ -555,6 +587,7 @@ const Player = (() => {
             <div id="pl-weather-layer" style="position:absolute;inset:0;pointer-events:none;z-index:9"></div>
             <div id="pl-tokens-layer" style="position:absolute;inset:0;pointer-events:none"></div>
             <canvas id="pl-fog-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:10"></canvas>
+            <canvas id="pl-light-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:11"></canvas>
             <div id="pl-pings-layer" style="position:absolute;inset:0;pointer-events:none;z-index:12"></div>
           </div>
         </div>
@@ -568,6 +601,9 @@ const Player = (() => {
     const pingsLayer = content.querySelector("#pl-pings-layer");
     MapView.drawTerrain(canvas, m);
     MapView.drawFogLayer(fogCanvas, m);
+    const lightCanvas = content.querySelector("#pl-light-canvas");
+    if (m.light) MapView.renderLighting(lightCanvas, m, session.tokens);
+    else lightCanvas.style.display = "none";
     MapView.renderTokens(layer, m, session.tokens, {
       respectFog: true, hideInvisible: true,
       showMonsterHp: session.showMonsterHp,
@@ -581,6 +617,7 @@ const Player = (() => {
     });
     MapView.setTextureReadyCallback(() => {
       MapView.drawTerrain(canvas, m);
+      if (m.light) MapView.renderLighting(lightCanvas, m, session.tokens);
     });
     content.querySelector("#pl-ping-toggle").addEventListener("click", () => {
       pingMode = !pingMode;
@@ -717,8 +754,222 @@ const Player = (() => {
       crit: !!crit, fail: !!fail,
       time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
     });
-    session.diceLog = session.diceLog.slice(0, 60);
+    session.diceLog = session.diceLog.slice(0, 300);
     Store.save();
+  }
+
+  /* ---------- Table : chat, handouts, musique ---------- */
+
+  function renderTable(content, pc) {
+    const mus = session.music;
+    content.innerHTML = `
+      <div class="layout-2col">
+        <div class="panel">
+          <h3>💬 Chat de table</h3>
+          <div id="pl-chat" class="chat-log scroll-y"></div>
+          <div class="row mt">
+            <input id="pl-chat-input" placeholder="Votre message…" style="flex:1" maxlength="500">
+            <button class="small primary" id="pl-chat-send">Envoyer</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>📜 Documents du MJ</h3>
+          <div id="pl-handouts"></div>
+          <h3 class="mt">🎵 Ambiance</h3>
+          <div id="pl-music"></div>
+        </div>
+      </div>
+    `;
+    const logEl = content.querySelector("#pl-chat");
+    const input = content.querySelector("#pl-chat-input");
+    const sendBtn = content.querySelector("#pl-chat-send");
+    const renderChat = () => {
+      const msgs = session.chat || [];
+      logEl.innerHTML = msgs.length ? "" : `<div class="tiny muted" style="padding:.4rem">Aucun message — dites bonjour à la table !</div>`;
+      msgs.forEach(m => {
+        const d = document.createElement("div");
+        d.className = "chat-msg" + (m.who === "MJ" ? " mj" : "") + (m.who === pc.name ? " me" : "");
+        d.innerHTML = `<div class="chat-who">${esc(m.who)}</div><div class="chat-text">${esc(m.text)}</div>`;
+        logEl.appendChild(d);
+      });
+      logEl.scrollTop = logEl.scrollHeight;
+    };
+    renderChat();
+    const send = () => {
+      const v = input.value.trim();
+      if (!v) return;
+      session.chat = session.chat || [];
+      session.chat.push({ t: Date.now(), who: pc.name, text: v });
+      if (session.chat.length > 200) session.chat = session.chat.slice(-200);
+      Store.save();
+      input.value = "";
+      input.focus();
+      renderChat();
+    };
+    sendBtn.addEventListener("click", send);
+    input.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+
+    const hList = content.querySelector("#pl-handouts");
+    const handouts = (session.handouts || []).filter(h => h.pushedAt);
+    hList.innerHTML = handouts.length ? "" : `<div class="empty">Aucun document partagé pour l'instant.</div>`;
+    handouts.forEach(h => {
+      const row = document.createElement("div");
+      row.className = "list-item clickable";
+      row.innerHTML = `
+        ${h.kind === "image" && h.content ? `<img class="handout-thumb" src="${esc(h.content)}" alt="">` : `<span class="chron-icon">📜</span>`}
+        <div class="grow"><strong>${esc(h.title)}</strong>
+          <div class="tiny muted">partagé le ${new Date(h.pushedAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div></div>
+        <button class="small">Ouvrir</button>`;
+      row.addEventListener("click", () => {
+        openModal(esc(h.title), h.kind === "image"
+          ? `<img src="${esc(h.content)}" alt="" style="max-width:100%;border-radius:8px">`
+          : `<div style="white-space:pre-wrap">${esc(h.content)}</div>`);
+      });
+      hList.appendChild(row);
+    });
+
+    const musBox = content.querySelector("#pl-music");
+    if (mus && mus.playing) {
+      musBox.innerHTML = `<div class="card" style="border-color:var(--accent,#ffd166)">
+        <div class="tiny muted">Le MJ diffuse</div>
+        <strong>🎵 ${esc(mus.name)}</strong>
+        <div class="row mt"><button class="small primary" id="pl-music-play">▶ Écouter</button></div>
+      </div>`;
+      musBox.querySelector("#pl-music-play").addEventListener("click", () => playMusic(mus));
+    } else if (mus) {
+      musBox.innerHTML = `<div class="tiny muted">⏸ Le MJ a arrêté la musique.</div>`;
+      stopMusic();
+    } else {
+      musBox.innerHTML = `<div class="tiny muted">Aucune musique pour le moment.</div>`;
+    }
+  }
+
+  /* Suivi de la musique du MJ (appelé à chaque re-render / synchro) */
+  let audioEl = null;
+  let lastMusicKey = null;
+
+  function playMusic(mus) {
+    if (!mus || !window.Audio) return;
+    try {
+      if (!audioEl) audioEl = new Audio();
+      if (!audioEl.src.endsWith(mus.url)) audioEl.src = mus.url;
+      audioEl.loop = true;
+      audioEl.volume = 0.6;
+      audioEl.play().then(() => {
+        lastMusicKey = mus.url + "|p|" + (mus.startedAt || 0);
+      }).catch(() => {
+        toast("🎵 Lecture bloquée par le navigateur : cliquez d'abord sur la page, puis ▶ Écouter");
+      });
+    } catch (e) {}
+  }
+
+  function stopMusic() {
+    try { if (audioEl) audioEl.pause(); } catch (e) {}
+    lastMusicKey = null;
+  }
+
+  function followMusic() {
+    const mus = session && session.music;
+    if (!mus || !mus.playing) {
+      if (lastMusicKey && lastMusicKey !== "off") stopMusic();
+      lastMusicKey = "off";
+      return;
+    }
+    const key = mus.url + "|p|" + (mus.startedAt || 0);
+    if (key === lastMusicKey) return;
+    playMusic(mus);
+  }
+
+  /* Notification quand le MJ pousse un handout */
+  function checkNewHandouts() {
+    const seen = +(localStorage.getItem("gs-handout-seen-" + session.id) || 0);
+    const fresh = (session.handouts || []).filter(h => h.pushedAt && h.pushedAt > seen);
+    if (!fresh.length) return;
+    localStorage.setItem("gs-handout-seen-" + session.id, String(fresh[fresh.length - 1].pushedAt));
+    openHandoutPopup(fresh[fresh.length - 1]);
+  }
+
+  function openHandoutPopup(h) {
+    if (window.Sound) Sound.loot();
+    openModal(`📜 ${esc(h.title)}`, `
+      ${h.kind === "image"
+        ? `<img src="${esc(h.content)}" alt="" style="max-width:100%;border-radius:8px">`
+        : `<div style="white-space:pre-wrap">${esc(h.content)}</div>`}
+      <div class="muted tiny mt">Document partagé par le MJ — retrouvez-le dans l'onglet 💬 Table.</div>
+    `);
+  }
+
+  /* ---------- Import de personnage JSON (D&D Beyond, AideDND, maison) ---------- */
+
+  function parseCharacterJSON(txt) {
+    const d = JSON.parse(txt);
+    if (!d || typeof d !== "object") throw new Error("JSON invalide");
+    const num = (v, dflt) => { const n = parseInt(v, 10); return isNaN(n) ? dflt : n; };
+    const pick = (o, keys) => { for (const k of keys) if (o && o[k] != null && o[k] !== "") return o[k]; return null; };
+    const ab = d.abilities || d.stats || d.characteristics || d.caracteristiques || {};
+    const abVal = (keys, dflt) => {
+      for (const k of keys) {
+        const v = ab[k];
+        if (v == null) continue;
+        if (typeof v === "object") return num(v.value != null ? v.value : v.score, dflt);
+        return num(v, dflt);
+      }
+      return dflt;
+    };
+    const pc = createCharacter();
+    pc.name = pick(d, ["name", "characterName", "nom"]) || "Héros importé";
+    pc.race = pick(d, ["race", "subrace"]) || "—";
+    pc.className = pick(d, ["className", "class", "classe"]) || "—";
+    pc.level = Math.max(1, Math.min(20, num(pick(d, ["level", "niveau"]), 1)));
+    pc.background = pick(d, ["background", "historique"]) || "";
+    pc.alignment = pick(d, ["alignment", "alignement"]) || "";
+    pc.abilities = {
+      for: abVal(["for", "str", "strength", "force"], 10),
+      dex: abVal(["dex", "dexterity", "dexterite"], 10),
+      con: abVal(["con", "constitution"], 10),
+      int: abVal(["int", "intelligence"], 10),
+      sag: abVal(["sag", "wis", "wisdom", "sagesse"], 10),
+      cha: abVal(["cha", "char", "charisma", "charisme"], 10),
+    };
+    const conMod = Dice.abilityMod(pc.abilities.con);
+    pc.hpMax = num(pick(d, ["hpMax", "hp_max", "maxHp", "max_hp", "hitPointsMax", "hp"]), 8 + conMod + (pc.level - 1) * 5);
+    pc.hpCurrent = pc.hpMax;
+    pc.ac = num(pick(d, ["ac", "ca", "armorClass"]), 10 + Dice.abilityMod(pc.abilities.dex));
+    const icon = pick(d, ["icon", "avatar"]);
+    pc.icon = typeof icon === "string" && icon.length <= 4 ? icon : "🧝";
+    pc.equipment = typeof d.equipment === "string" ? d.equipment : (Array.isArray(d.equipment) ? d.equipment.join(", ") : "");
+    pc.features = typeof d.features === "string" ? d.features : (Array.isArray(d.features) ? d.features.join("\n") : "");
+    return pc;
+  }
+
+  function openImportCharacterModal(done) {
+    openModal("⬆️ Importer un personnage (JSON)", `
+      <div class="muted tiny" style="margin-bottom:.6rem">Export depuis D&D Beyond, AideDND ou n'importe quel JSON contenant : name, race, class, level, abilities (for/dex/con/int/sag/cha ou str…), hpMax, ac. Les champs absents sont calculés ou laissés par défaut — tout reste modifiable ensuite.</div>
+      <input type="file" id="imp-file" accept=".json,application/json" style="width:100%">
+      <textarea id="imp-text" rows="7" class="mt" placeholder="…ou collez le JSON ici"></textarea>
+    `, (modal) => {
+      const ok = document.createElement("button");
+      ok.className = "primary"; ok.textContent = "Importer";
+      ok.addEventListener("click", () => {
+        try {
+          const pc = parseCharacterJSON(modal.querySelector("#imp-text").value);
+          modal.closest(".modal-backdrop").remove();
+          if (window.Sound) Sound.loot();
+          toast(`⚔️ ${pc.name} importé : ${pc.race} ${pc.className} niv. ${pc.level} — ${pc.hpMax} PV, CA ${pc.ac}`);
+          if (done) done(pc);
+        } catch (e) {
+          toast("Import impossible : JSON invalide (" + e.message + ")", "error");
+        }
+      });
+      modal.querySelector(".modal-actions").prepend(ok);
+      modal.querySelector("#imp-file").addEventListener("change", e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => { modal.querySelector("#imp-text").value = String(reader.result); };
+        reader.readAsText(file);
+      });
+    });
   }
 
   function openLootModal(tk) {
@@ -729,6 +980,10 @@ const Player = (() => {
       const ok = document.createElement("button");
       ok.className = "primary"; ok.textContent = "Ramasser";
       ok.addEventListener("click", () => {
+        const me = myChar();
+        session.chronicle = session.chronicle || [];
+        session.chronicle.unshift({ t: Date.now(), icon: "✨", text: `${me ? me.name : "Un aventurier"} ramasse le butin de ${tk.name}` });
+        if (session.chronicle.length > 200) session.chronicle = session.chronicle.slice(0, 200);
         tk.loot = null;
         Store.save();
         modal.closest(".modal-backdrop").remove();
@@ -919,5 +1174,5 @@ const Player = (() => {
     });
   }
 
-  return { mount, createCharacter, openCharacterWizard, openSheetEditor };
+  return { mount, createCharacter, openCharacterWizard, openSheetEditor, openImportCharacterModal, parseCharacterJSON, followMusic };
 })();

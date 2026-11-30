@@ -33,6 +33,9 @@
       <div class="help-row"><span>Mesurer une distance sur la carte</span><span>outil 📏 Mesure</span></div>
       <div class="help-row"><span>Sons (dés, critique, ambiance)</span><span>bouton 🔊 de la barre du haut</span></div>
       <div class="help-row"><span>Météo & heure de la carte</span><span>sélecteur 🌦️ au-dessus de la carte</span></div>
+      <div class="help-row"><span>Obscurité & vision (murs/portes bloquent)</span><span>case 🕯️ Éclairage dynamique</span></div>
+      <div class="help-row"><span>Chat, documents, musique, chronique</span><span>onglets 💬 📜 🎵 📖</span></div>
+      <div class="help-row"><span>États bloquants automatiques</span><span>Entravé / Paralysé = déplacement impossible</span></div>
       <div class="help-row"><span>Rencontre aléatoire / trésor</span><span>boutons 🎲 et 💰 au-dessus de la carte</span></div>
       <div class="help-row"><span>Valider un champ / créer une campagne</span><span><kbd>Entrée</kbd></span></div>
       <p class="muted tiny mt">Vos données sont enregistrées automatiquement dans ce navigateur (localStorage), avec une sauvegarde de sécurité toutes les 12 heures (voir 💾 Sauvegardes sur l'accueil). Lancez <code>node server.js</code> pour jouer à plusieurs appareils en temps réel.</p>
@@ -127,7 +130,7 @@
         <div id="backups-list"></div>
       </div>
       <div class="app-footer">
-        🐉 Griffes &amp; Sortilèges — v6.0 · Icônes de jeu par
+        🐉 Griffes &amp; Sortilèges — v7.0 · Icônes de jeu par
         <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0) ·
         Illustrations générées par IA · Règles inspirées du SRD 5.1 (CC BY 4.0) ·
         <span id="sync-indicator" title="Lancez « node server.js » pour synchroniser plusieurs appareils en temps réel">📱 Multi-appareils : inactif</span>
@@ -233,12 +236,15 @@
   window.addEventListener("sync-update", ev => {
     const d = ev.detail || {};
     if (window.Sync && d.from === Sync.clientId) return;
-    if (d.type === "sessions" && d.data && Store.importAll(d.data)) {
-      const active = document.activeElement;
-      if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) return;
-      clearTimeout(syncRenderTimer);
-      syncRenderTimer = setTimeout(() => route(), 700);
-    }
+    let changed = false;
+    if (d.type === "sessions" && Array.isArray(d.upserts)) changed = Store.importSessions(d.upserts);
+    else if (d.type === "sessions" && d.data && Array.isArray(d.data.sessions)) changed = Store.importAll(d.data);
+    if (!changed) return;
+    if (window.Player && Player.followMusic) try { Player.followMusic(); } catch (e) {}
+    const active = document.activeElement;
+    if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) return;
+    clearTimeout(syncRenderTimer);
+    syncRenderTimer = setTimeout(() => route(), 700);
   });
   window.addEventListener("sync-ready", () => {
     const el = document.getElementById("sync-indicator");

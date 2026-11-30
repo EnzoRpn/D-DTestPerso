@@ -38,6 +38,40 @@ const DM = (() => {
 
   function commit() { Store.save(); }
 
+  /* ===== Chronique de campagne (journal automatique) ===== */
+  function chron(icon, text) {
+    if (!session) return;
+    session.chronicle = session.chronicle || [];
+    session.chronicle.unshift({ t: Date.now(), icon, text });
+    if (session.chronicle.length > 200) session.chronicle.length = 200;
+    commit();
+  }
+
+  /* ===== Effets automatiques des états ===== */
+  function hpToZeroChron(who) {
+    chron("☠️", `${who} tombe à 0 PV !`);
+  }
+
+  function openConditionsModalFor(tk, after) {
+    openModal(`États — ${esc(tk.name)}`, `
+      <div class="grid-3">
+        ${CONDITIONS.map(cond => `<label class="row">
+          <input type="checkbox" value="${cond}" ${(tk.conditions || []).includes(cond) ? "checked" : ""}> <span>${cond}</span>
+        </label>`).join("")}
+      </div>
+      <div class="muted tiny mt">Effets automatiques : <b>Entravé / Paralysé</b> = déplacement bloqué · <b>Aveuglé</b> = vision réduite à 1 case · <b>0 PV</b> = jeton à terre ☠️</div>
+    `, (modal) => {
+      const ok = document.createElement("button");
+      ok.className = "primary"; ok.textContent = "OK";
+      ok.addEventListener("click", () => {
+        tk.conditions = [...modal.querySelectorAll("input:checked")].map(x => x.value);
+        commit(); modal.closest(".modal-backdrop").remove(); redraw(); renderInspector();
+        if (after) after();
+      });
+      modal.querySelector(".modal-actions").prepend(ok);
+    });
+  }
+
   function mount(c, sessionId, tabName) {
     container = c;
     session = Store.getSession(sessionId);
@@ -53,6 +87,9 @@ const DM = (() => {
       ["combat", "⚔️ Combat"],
       ["players", "👥 Personnages"],
       ["dice", "🎲 Dés & Notes"],
+      ["handouts", "📜 Handouts"],
+      ["chronicle", "📖 Chronique"],
+      ["music", "🎵 Musique"],
     ];
     container.innerHTML = `
       <div class="row-between" style="margin-bottom:.8rem">
@@ -92,6 +129,9 @@ const DM = (() => {
     else if (tab === "combat") renderCombatTab(content);
     else if (tab === "players") renderPlayersTab(content);
     else if (tab === "dice") renderDiceTab(content);
+    else if (tab === "handouts") renderHandoutsTab(content);
+    else if (tab === "chronicle") renderChronicleTab(content);
+    else if (tab === "music") renderMusicTab(content);
     renderTopbarSession();
   }
 
@@ -133,6 +173,10 @@ const DM = (() => {
               <input type="checkbox" id="map-monster-hp" ${session.showMonsterHp ? "checked" : ""}>
               PV des monstres/PNJ visibles au-dessus des jetons
             </label>
+            <label class="row tiny muted" style="cursor:pointer">
+              <input type="checkbox" id="map-light" ${(m.light !== false) ? "checked" : ""}>
+              🕯️ Éclairage dynamique (vision des PJ)
+            </label>
           </div>
           <div class="row" id="toolbar" style="margin-bottom:.6rem"></div>
           <div class="row" id="token-toolbar" style="margin-bottom:.6rem">
@@ -145,6 +189,7 @@ const DM = (() => {
               <div id="weather-layer" style="position:absolute;inset:0;pointer-events:none;z-index:9"></div>
               <div id="tokens-layer" style="position:absolute;inset:0;pointer-events:none"></div>
               <canvas id="fog-canvas" style="position:absolute;inset:0;pointer-events:none;opacity:.5;z-index:10"></canvas>
+              <canvas id="light-canvas" style="position:absolute;inset:0;pointer-events:none;z-index:11"></canvas>
               <div id="pings-layer" style="position:absolute;inset:0;pointer-events:none;z-index:12"></div>
             </div>
           </div>
@@ -166,6 +211,7 @@ const DM = (() => {
     els.tokensLayer = content.querySelector("#tokens-layer");
     els.pingsLayer = content.querySelector("#pings-layer");
     els.weatherLayer = content.querySelector("#weather-layer");
+    els.lightCanvas = content.querySelector("#light-canvas");
     els.inspector = content.querySelector("#inspector");
 
     content.querySelector("#map-theme").addEventListener("change", e => {
@@ -178,6 +224,10 @@ const DM = (() => {
     });
     content.querySelector("#map-monster-hp").addEventListener("change", e => {
       session.showMonsterHp = e.target.checked; commit(); redraw();
+    });
+    content.querySelector("#map-light").addEventListener("change", e => {
+      m.light = e.target.checked; commit(); redraw();
+      toast(m.light ? "🕯️ Éclairage dynamique activé : obscurité autour des PJ, murs et portes bloquent la vision" : "Éclairage dynamique désactivé : tout est visible");
     });
 
     MapView.setTextureReadyCallback(redraw);
@@ -469,7 +519,7 @@ const DM = (() => {
       modal.querySelector("#ct-img").addEventListener("change", e => {
         const file = e.target.files[0];
         if (!file) return;
-        fileToDataURL(file, dataUrl => {
+        processTokenImage(file, dataUrl => {
           uploadedImg = dataUrl;
           modal.querySelector("#ct-icon").disabled = true;
           modal.querySelector("#ct-icon").title = "Image personnalisée sélectionnée";
@@ -495,6 +545,11 @@ const DM = (() => {
     if (!m || !els.canvas) return;
     MapView.drawTerrain(els.canvas, m);
     MapView.drawFogLayer(els.fogCanvas, m);
+    if (els.lightCanvas) {
+      if (m.light) { els.lightCanvas.style.display = ""; MapView.renderLighting(els.lightCanvas, m, session.tokens); }
+      else els.lightCanvas.style.display = "none";
+    }
+    MapView.drawFogLayer(els.fogCanvas, m);
     MapView.renderTokens(els.tokensLayer, m, session.tokens, {
       selectedId: st.selectedTokenId, respectFog: false, hideInvisible: false,
       showMonsterHp: session.showMonsterHp,
@@ -502,7 +557,13 @@ const DM = (() => {
     MapView.renderPings(els.pingsLayer, session, m);
     bindTokenEvents();
   }
-  function redrawFog() { MapView.drawFogLayer(els.fogCanvas, map()); }
+  function redrawFog() {
+    MapView.drawFogLayer(els.fogCanvas, map());
+    if (els.lightCanvas) {
+      const m2 = map();
+      if (m2 && m2.light) MapView.renderLighting(els.lightCanvas, m2, session.tokens);
+    }
+  }
 
   function bindTokenEvents() {
     els.tokensLayer.querySelectorAll(".token").forEach(el => {
@@ -601,21 +662,42 @@ const DM = (() => {
 
   function paintCell(cell) {
     const m = map();
+    const touched = [];
     forEachBrushCell(cell, (x, y) => {
       const key = MapView.cellKey(x, y);
       if (st.tool === "fog") m.fog[key] = true;
       else if (st.tool === "unfog") delete m.fog[key];
       else if (st.tool === "erase" || st.tool === "floor") delete m.terrain[key];
       else if (TERRAIN_TYPES[st.tool]) m.terrain[key] = st.tool;
+      touched.push({ x, y });
     });
-    MapView.drawTerrain(els.canvas, m);
+    MapView.drawTerrainCells(els.canvas, m, expandCells(m, touched));
     redrawFog();
+  }
+
+  /* Redessin incrémental : repeint les cellules touchées + leur bordure
+     (les murs voisins réagissent : ombre portée, arêtes, écume). */
+  function expandCells(m, cells) {
+    const out = [];
+    for (const c of cells) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const x = c.x + dx, y = c.y + dy;
+          if (x >= 0 && y >= 0 && x < m.cols && y < m.rows) out.push({ x, y });
+        }
+      }
+    }
+    return out;
   }
 
   function paintErase(cell) {
     const m = map();
-    forEachBrushCell(cell, (x, y) => { delete m.terrain[MapView.cellKey(x, y)]; });
-    MapView.drawTerrain(els.canvas, m);
+    const touched = [];
+    forEachBrushCell(cell, (x, y) => {
+      delete m.terrain[MapView.cellKey(x, y)];
+      touched.push({ x, y });
+    });
+    MapView.drawTerrainCells(els.canvas, m, expandCells(m, touched));
     redrawFog();
   }
 
@@ -858,6 +940,10 @@ const DM = (() => {
     ev.stopPropagation();
     const tk = session.tokens.find(t => t.id === el.dataset.tokenId);
     if (!tk) return;
+    if (tk.conditions && (tk.conditions.includes("Paralysé") || tk.conditions.includes("Entravé"))) {
+      toast(`${tk.name} est ${tk.conditions.includes("Paralysé") ? "paralysé" : "entravé"} : déplacement impossible`, "error");
+      return;
+    }
     if (!st.multiIds.includes(tk.id)) { st.multiIds = [tk.id]; }
     st.selectedTokenId = tk.id;
     try { el.setPointerCapture(ev.pointerId); } catch (e) {}
@@ -874,7 +960,11 @@ const DM = (() => {
     const rect = el.getBoundingClientRect();
     const offsetX = ev.clientX - rect.left;
     const offsetY = ev.clientY - rect.top;
-    const move = e2 => {
+    /* rAF : au plus une mise à jour DOM par frame pendant le glisser (perf) */
+    const rafFn = typeof requestAnimationFrame === "function" ? requestAnimationFrame : fn => fn();
+    const cafFn = typeof cancelAnimationFrame === "function" ? cancelAnimationFrame : () => {};
+    let rafId = 0, lastE2 = null;
+    const applyMove = e2 => {
       const wrap = els.tokensLayer.getBoundingClientRect();
       const m = map();
       const nx = Math.max(0, Math.min(m.cols - 1, Math.round((e2.clientX - offsetX - wrap.left) / MapView.CELL)));
@@ -892,9 +982,16 @@ const DM = (() => {
         }
       });
     };
+    const move = e2 => {
+      lastE2 = e2;
+      if (rafId) return;
+      rafId = rafFn(() => { rafId = 0; if (lastE2) applyMove(lastE2); });
+    };
     const up = () => {
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
+      cafFn(rafId); rafId = 0;
+      if (lastE2) applyMove(lastE2);
       commit(); redraw(); renderInspector();
     };
     el.addEventListener("pointermove", move);
@@ -986,6 +1083,18 @@ const DM = (() => {
             PV au-dessus du jeton
           </label>
         </div>
+        <div class="row" id="insp-conds">
+          ${(tk.conditions || []).map(c => `<span class="cond-chip">${esc(c)} <button class="chip-x" data-cond-del="${esc(c)}" title="Retirer cet état">✕</button></span>`).join("") || '<span class="tiny muted">Aucun état</span>'}
+          <button class="small" id="insp-cond-add">🏷️ États</button>
+        </div>
+        <div class="field"><label>Portée de vision (éclairage dynamique)</label>
+          <select id="insp-vision" style="width:auto">
+            <option value="3" ${+tk.vision === 3 ? "selected" : ""}>Torche — 3 cases</option>
+            <option value="6" ${(+tk.vision || 6) === 6 ? "selected" : ""}>Normale — 6 cases</option>
+            <option value="9" ${+tk.vision === 9 ? "selected" : ""}>Perception aiguisée — 9 cases</option>
+            <option value="12" ${+tk.vision === 12 ? "selected" : ""}>Vision dans le noir — 12 cases</option>
+          </select>
+        </div>
         <div class="grid-2">
           <div class="field"><label>Nom</label><input id="insp-name" value="${esc(tk.name)}"></div>
           <div class="field"><label>Icône</label>${iconPickerHTML("insp-icon", tk.icon)}</div>
@@ -1002,6 +1111,7 @@ const DM = (() => {
       syncTokenToCombatant(tk);
       const delta = tk.hp - before;
       commit(); redraw(); renderInspector();
+      if (tk.hp <= 0 && before > 0) hpToZeroChron(tk.name);
       if (delta < 0) { MapView.showDamage(els.tokensLayer, tk, delta); MapView.hitFlash(els.tokensLayer, tk); if (window.Sound) Sound.hit(); }
       else if (delta > 0) MapView.showDamage(els.tokensLayer, tk, delta);
     }));
@@ -1013,8 +1123,17 @@ const DM = (() => {
       syncTokenToCombatant(tk);
       const delta = tk.hp - before;
       commit(); redraw(); renderInspector();
+      if (tk.hp <= 0 && before > 0) hpToZeroChron(tk.name);
       MapView.showDamage(els.tokensLayer, tk, delta);
       if (v > 0) { MapView.hitFlash(els.tokensLayer, tk); if (window.Sound) Sound.hit(); }
+    });
+    box.querySelector("#insp-cond-add").addEventListener("click", () => openConditionsModalFor(tk));
+    box.querySelectorAll("[data-cond-del]").forEach(b => b.addEventListener("click", () => {
+      tk.conditions = (tk.conditions || []).filter(c => c !== b.dataset.condDel);
+      commit(); redraw(); renderInspector();
+    }));
+    box.querySelector("#insp-vision").addEventListener("change", e => {
+      tk.vision = +e.target.value || 6; commit(); redraw();
     });
     box.querySelector("#insp-hide").addEventListener("click", () => {
       tk.hidden = !tk.hidden; commit(); redraw(); renderInspector();
@@ -1063,6 +1182,19 @@ const DM = (() => {
   }
 
   /* ===== Image personnalisée de jeton (upload redimensionnée en 128px) ===== */
+  /* Image de jeton : serveur actif -> stockée sur le disque (data/uploads/),
+     sinon recadrage local en dataURL 128px (fallback hors-ligne). */
+  function processTokenImage(file, done) {
+    if (window.Sync && Sync.isActive()) {
+      Sync.uploadFile(file, url => {
+        if (url) done(url);
+        else fileToDataURL(file, done);
+      });
+    } else {
+      fileToDataURL(file, done);
+    }
+  }
+
   function fileToDataURL(file, done) {
     if (typeof FileReader !== "function") { toast("Upload non supporté par ce navigateur", "error"); return; }
     const reader = new FileReader();
@@ -1100,10 +1232,10 @@ const DM = (() => {
       modal.querySelector("#img-file").addEventListener("change", e => {
         const file = e.target.files[0];
         if (!file) return;
-        fileToDataURL(file, dataUrl => {
+        processTokenImage(file, dataUrl => {
           picked = dataUrl;
           ok.disabled = false;
-          modal.querySelector("#img-preview").innerHTML = `<img src="${dataUrl}" alt="" style="width:96px;height:96px;border-radius:50%;border:2px solid var(--accent,#ffd166)">`;
+          modal.querySelector("#img-preview").innerHTML = `<img src="${dataUrl}" alt="" style="width:96px;height:96px;border-radius:50%;border:2px solid var(--accent,#ffd166);object-fit:cover">`;
         });
       });
     });
@@ -1182,6 +1314,7 @@ const DM = (() => {
     }
     if (window.Sound) Sound.ping();
     commit(); redraw();
+    chron("🎲", `Rencontre aléatoire : ${placed} créature(s) surgissent sur « ${m.name} »`);
     toast(`🎲 Rencontre : ${placed} créature(s) placée(s) ! Ajoutez-les au combat depuis ⚔️ Combat.`);
   }
 
@@ -1202,6 +1335,7 @@ const DM = (() => {
       ok.className = "primary"; ok.textContent = "🗺️ Placer le coffre";
       ok.addEventListener("click", () => {
         modal.closest(".modal-backdrop").remove();
+        chron("💰", `Trésor tiré et coffre placé : ${text.slice(0, 140)}`);
         setPending({
           kind: "npc", prop: false, showHp: false, name: "Coffre au trésor",
           hp: 1, maxHp: 1, ac: 10, icon: "asset:coffre", color: "#7a5a24",
@@ -1210,6 +1344,241 @@ const DM = (() => {
       });
       modal.querySelector(".modal-actions").prepend(ok);
     });
+  }
+
+  /* ================= ONGLET CHRONIQUE ================= */
+
+  function renderChronicleTab(content) {
+    content.innerHTML = `
+      <div class="panel" style="max-width:820px">
+        <div class="panel-title">
+          <h3>📖 Chronique de la campagne</h3>
+          <div class="row">
+            <button class="small primary" id="btn-chron-add">✍️ Ajouter un événement</button>
+            <button class="small danger" id="btn-chron-clear">Vider</button>
+          </div>
+        </div>
+        <div class="muted tiny" style="margin-bottom:.6rem">Journal automatique : rencontres, trésors, combats, héros à terre, butin ramassé, personnages créés… (200 derniers événements, visible dans la sauvegarde de la campagne).</div>
+        <div id="chronicle-list"></div>
+      </div>
+    `;
+    const list = content.querySelector("#chronicle-list");
+    const entries = session.chronicle || [];
+    list.innerHTML = entries.length ? "" : `<div class="empty">Aucun événement pour l'instant. L'aventure écrira la suite…</div>`;
+    entries.forEach(e => {
+      const d = document.createElement("div");
+      d.className = "chronicle-entry";
+      d.innerHTML = `<span class="chron-icon">${e.icon || "•"}</span>
+        <div class="grow"><div>${esc(e.text)}</div>
+        <span class="tiny muted">${new Date(e.t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span></div>`;
+      list.appendChild(d);
+    });
+    content.querySelector("#btn-chron-add").addEventListener("click", () => {
+      openModal("Ajouter un événement", `
+        <div class="field"><label>Texte</label><input id="ch-text" placeholder="Ex : Le groupe entre dans la crypte…"></div>`, (modal) => {
+        const ok = document.createElement("button");
+        ok.className = "primary"; ok.textContent = "Inscrire";
+        ok.addEventListener("click", () => {
+          const v = modal.querySelector("#ch-text").value.trim();
+          modal.closest(".modal-backdrop").remove();
+          if (!v) return;
+          chron("✍️", v);
+          renderChronicleTab(content);
+        });
+        modal.querySelector(".modal-actions").prepend(ok);
+      });
+    });
+    content.querySelector("#btn-chron-clear").addEventListener("click", () => {
+      session.chronicle = []; commit(); renderChronicleTab(content);
+    });
+  }
+
+  /* ================= ONGLET HANDOUTS ================= */
+
+  function renderHandoutsTab(content) {
+    content.innerHTML = `
+      <div class="panel" style="max-width:860px">
+        <div class="panel-title">
+          <h3>📜 Handouts (documents partagés)</h3>
+          <button class="small primary" id="btn-handout-add">+ Nouveau document</button>
+        </div>
+        <div class="muted tiny" style="margin-bottom:.6rem">Lettres, plans, portraits, extraits de grimoires… Créez un document (texte ou image) puis « Pousser aux joueurs » : une notification s'affichera chez eux. Fonctionne aussi hors serveur (image réduite) ; avec le serveur, l'image est stockée sur le disque, en pleine qualité.</div>
+        <div id="handouts-list"></div>
+      </div>
+    `;
+    const list = content.querySelector("#handouts-list");
+    const items = session.handouts || [];
+    list.innerHTML = items.length ? "" : `<div class="empty">Aucun document. Créez une lettre scellée, un plan du donjon…</div>`;
+    items.forEach(h => {
+      const item = document.createElement("div");
+      item.className = "list-item handout-row";
+      item.innerHTML = `
+        ${h.kind === "image" && h.content ? `<img class="handout-thumb" src="${esc(h.content)}" alt="">` : `<span class="chron-icon">${h.kind === "image" ? "🖼️" : "📜"}</span>`}
+        <div class="grow">
+          <strong>${esc(h.title)}</strong>
+          <div class="tiny muted">${h.kind === "image" ? "Image" : "Texte"} · ${h.content && h.kind === "text" ? esc(h.content.slice(0, 60)) : ""}${(h.content || "").startsWith("data:") ? " · ⚠️ stocké dans le navigateur (lancez le serveur pour le partager entre appareils)" : ""}</div>
+        </div>
+        ${h.pushedAt ? '<span class="badge green" title="Déjà poussé aux joueurs">📤 poussé</span>' : ""}
+        <button class="small" data-view="1">👁 Voir</button>
+        <button class="small primary" data-push="1">📤 Pousser aux joueurs</button>
+        <button class="small" data-edit="1">✏️</button>
+        <button class="small danger" data-del="1">🗑️</button>
+      `;
+      item.querySelector("[data-view]").addEventListener("click", () => openHandoutView(h));
+      item.querySelector("[data-push]").addEventListener("click", () => {
+        h.pushedAt = Date.now(); commit(); toast(`« ${h.title} » poussé aux joueurs : ils recevront une notification`); renderHandoutsTab(content);
+      });
+      item.querySelector("[data-edit]").addEventListener("click", () => openHandoutModal(h, () => renderHandoutsTab(content)));
+      item.querySelector("[data-del]").addEventListener("click", () => {
+        session.handouts = items.filter(x => x.id !== h.id); commit(); renderHandoutsTab(content);
+      });
+      list.appendChild(item);
+    });
+    content.querySelector("#btn-handout-add").addEventListener("click", () => openHandoutModal(null, () => renderHandoutsTab(content)));
+  }
+
+  function openHandoutView(h) {
+    openModal(esc(h.title), h.kind === "image"
+      ? `<img src="${esc(h.content)}" alt="${esc(h.title)}" style="max-width:100%;border-radius:8px">`
+      : `<div style="white-space:pre-wrap">${esc(h.content)}</div>`);
+  }
+
+  function openHandoutModal(existing, done) {
+    let content = existing ? existing.content : "";
+    let kind = existing ? existing.kind : "text";
+    openModal(existing ? "Modifier le document" : "Nouveau document", `
+      <div class="grid-2">
+        <div class="field"><label>Titre</label><input id="hd-title" value="${esc(existing ? existing.title : "")}" placeholder="Ex : Lettre du guildemaster"></div>
+        <div class="field"><label>Type</label><select id="hd-kind">
+          <option value="text" ${kind === "text" ? "selected" : ""}>Texte</option>
+          <option value="image" ${kind === "image" ? "selected" : ""}>Image</option>
+        </select></div>
+      </div>
+      <div class="field mt"><label>Contenu (texte)</label><textarea id="hd-text" rows="6">${kind === "text" ? esc(content) : ""}</textarea></div>
+      <div class="field mt"><label>Ou image (jpg/png — stockée sur le serveur si actif)</label><input type="file" id="hd-img" accept="image/*"></div>
+      <div id="hd-preview" class="mt" style="text-align:center"></div>
+    `, (modal) => {
+      const ok = document.createElement("button");
+      ok.className = "primary"; ok.textContent = "Enregistrer";
+      ok.addEventListener("click", () => {
+        const title = modal.querySelector("#hd-title").value.trim() || "Document";
+        const finalKind = modal.querySelector("#hd-kind").value;
+        const finalContent = finalKind === "image" ? content : modal.querySelector("#hd-text").value;
+        if (!finalContent) { toast("Document vide", "error"); return; }
+        if (existing) {
+          existing.title = title; existing.kind = finalKind; existing.content = finalContent;
+        } else {
+          session.handouts = session.handouts || [];
+          session.handouts.push({ id: Store.uid("hd"), title, kind: finalKind, content: finalContent, pushedAt: null });
+        }
+        commit(); modal.closest(".modal-backdrop").remove();
+        if (done) done();
+      });
+      modal.querySelector(".modal-actions").prepend(ok);
+      modal.querySelector("#hd-img").addEventListener("change", e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        if (window.Sync && Sync.isActive()) {
+          Sync.uploadFile(file, url => {
+            if (!url) { toast("Téléversement impossible (serveur ?)", "error"); return; }
+            content = url; kind = "image";
+            modal.querySelector("#hd-kind").value = "image";
+            modal.querySelector("#hd-preview").innerHTML = `<img src="${url}" style="max-width:120px;border-radius:8px">`;
+            toast("Image stockée sur le serveur ✓");
+          });
+        } else if (typeof FileReader === "function") {
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (String(reader.result).length > 1500000) { toast("Image trop lourde pour le mode hors serveur (1,5 Mo max) — lancez node server.js", "error"); return; }
+            content = String(reader.result); kind = "image";
+            modal.querySelector("#hd-kind").value = "image";
+            modal.querySelector("#hd-preview").innerHTML = `<img src="${content}" style="max-width:120px;border-radius:8px">`;
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+    });
+  }
+
+  /* ================= ONGLET MUSIQUE ================= */
+
+  let dmAudio = null;
+
+  function renderMusicTab(content) {
+    const serverOk = window.Sync && Sync.isActive();
+    const mus = session.music;
+    content.innerHTML = `
+      <div class="panel" style="max-width:860px">
+        <div class="panel-title">
+          <h3>🎵 Ambiance sonore</h3>
+          <div class="row">
+            <input type="file" id="music-file" accept="audio/*" style="display:none">
+            <button class="small primary" id="btn-music-add" ${serverOk ? "" : "disabled"} title="${serverOk ? "Téléverse un mp3/ogg/wav et le diffuse aux joueurs" : "Nécessite le serveur Node (node server.js ou CasaOS)"}">⬆️ Ajouter un morceau</button>
+            <button class="small" id="btn-music-stop">⏹ Stop pour tous</button>
+          </div>
+        </div>
+        ${serverOk ? "" : `<div class="empty">🎧 Le téléversement de musique nécessite le serveur (node server.js, Docker/CasaOS). Sans serveur, l'ambiance procédurale du bouton 🔊 reste disponible, et les thèmes de carte ont chacun leur nappe sonore.</div>`}
+        ${mus && mus.playing ? `<div class="card mt" style="border-color:var(--accent,#ffd166)"><div class="tiny muted">En cours de diffusion</div><strong>🎵 ${esc(mus.name)}</strong></div>` : ""}
+        <div id="music-list" class="mt"></div>
+      </div>
+    `;
+    const list = content.querySelector("#music-list");
+    const lib = session.musicLib || [];
+    list.innerHTML = lib.length ? "" : (serverOk ? `<div class="empty">Bibliothèque vide — ajoutez votre premier morceau.</div>` : "");
+    lib.forEach(m => {
+      const item = document.createElement("div");
+      item.className = "list-item";
+      item.innerHTML = `
+        <span style="font-size:1.2rem">🎵</span>
+        <div class="grow"><strong>${esc(m.name)}</strong>${mus && mus.playing && mus.id === m.id ? ' <span class="badge green">en lecture</span>' : ""}</div>
+        <button class="small primary" data-play="1">▶ Diffuser</button>
+        <button class="small danger" data-del="1">🗑️</button>
+      `;
+      item.querySelector("[data-play]").addEventListener("click", () => {
+        session.music = { id: m.id, name: m.name, url: m.url, playing: true, startedAt: Date.now() };
+        playDmAudio(m.url);
+        commit(); renderMusicTab(content);
+        toast(`« ${m.name} » diffusé aux joueurs`);
+      });
+      item.querySelector("[data-del]").addEventListener("click", () => {
+        session.musicLib = lib.filter(x => x.id !== m.id);
+        if (session.music && session.music.id === m.id) session.music = null;
+        commit(); renderMusicTab(content);
+      });
+      list.appendChild(item);
+    });
+    const fileInput = content.querySelector("#music-file");
+    content.querySelector("#btn-music-add").addEventListener("click", () => { if (serverOk) fileInput.click(); });
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      toast("Téléversement en cours…");
+      Sync.uploadFile(file, url => {
+        if (!url) { toast("Téléversement impossible", "error"); return; }
+        session.musicLib = session.musicLib || [];
+        session.musicLib.push({ id: Store.uid("mus"), name: file.name.replace(/\.[^.]+$/, ""), url });
+        commit(); renderMusicTab(content);
+        toast(`« ${file.name} » ajouté à la bibliothèque`);
+      });
+    });
+    content.querySelector("#btn-music-stop").addEventListener("click", () => {
+      session.music = null; stopDmAudio(); commit(); renderMusicTab(content);
+      toast("Musique arrêtée pour tous");
+    });
+  }
+
+  function playDmAudio(url) {
+    try {
+      if (dmAudio) { dmAudio.pause(); }
+      dmAudio = new Audio(url);
+      dmAudio.volume = 0.5;
+      dmAudio.loop = true;
+      dmAudio.play().catch(() => {});
+    } catch (e) {}
+  }
+
+  function stopDmAudio() {
+    try { if (dmAudio) dmAudio.pause(); } catch (e) {}
   }
 
   /* ================= ONGLET BESTIAIRE ================= */
@@ -1513,14 +1882,14 @@ const DM = (() => {
     });
     content.querySelector("#cb-start").addEventListener("click", () => {
       if (cb.active) { cb.active = false; cb.round = 0; cb.turnIndex = 0; }
-      else { cb.active = true; cb.round = 1; cb.turnIndex = 0; }
+      else { cb.active = true; cb.round = 1; cb.turnIndex = 0; chron("⚔️", "Le combat commence !"); }
       commit(); renderCombatTab(content);
     });
     content.querySelector("#cb-next").addEventListener("click", () => {
       if (!session.combatants.length) return;
       if (!cb.active) { toast("Commencez d'abord le combat"); return; }
       cb.turnIndex++;
-      if (cb.turnIndex >= session.combatants.length) { cb.turnIndex = 0; cb.round++; }
+      if (cb.turnIndex >= session.combatants.length) { cb.turnIndex = 0; cb.round++; chron("⏱️", `Round ${cb.round} !`); }
       commit(); renderCombatTab(content);
     });
     content.querySelector("#cb-clear").addEventListener("click", () => {
@@ -1555,10 +1924,12 @@ const DM = (() => {
         </div>
       `;
       const applyHp = delta => {
+        const before = c.hp;
         c.hp = Math.max(0, Math.min(c.maxHp, c.hp + delta));
         if (c.sourceTokenId) { const tk = session.tokens.find(t => t.id === c.sourceTokenId); if (tk) tk.hp = c.hp; }
         if (c.characterId) { const pc = session.characters.find(p => p.id === c.characterId); if (pc) pc.hpCurrent = c.hp; }
         if (delta < 0 && window.Sound) Sound.hit();
+        if (c.hp <= 0 && before > 0) hpToZeroChron(c.name);
         commit(); renderInitList(listEl);
       };
       row.querySelectorAll("[data-dmg]").forEach(b => b.addEventListener("click", () => applyHp(+b.dataset.dmg)));
@@ -1598,7 +1969,10 @@ const DM = (() => {
       <div class="panel">
         <div class="panel-title">
           <h3>👥 Personnages de la campagne</h3>
-          <button class="small primary" id="btn-add-pc">+ Créer un personnage</button>
+          <div class="row">
+            <button class="small" id="btn-import-pc" title="Importe un JSON exporté de D&D Beyond, AideDND…">⬆️ Importer JSON</button>
+            <button class="small primary" id="btn-add-pc">+ Créer un personnage</button>
+          </div>
         </div>
         <div id="pc-list"></div>
         <div class="muted tiny mt">Les joueurs peuvent créer et gérer leurs fiches depuis le <a href="#/player/${session.id}">mode Joueur</a>. Les PV sont synchronisés avec le tracker de combat.</div>
@@ -1631,9 +2005,19 @@ const DM = (() => {
     content.querySelector("#btn-add-pc").addEventListener("click", () => {
       Player.openCharacterWizard(pc => {
         session.characters.push(pc);
+        chron("🧝", `${pc.name} rejoint la campagne`);
         commit();
         renderPlayersTab(content);
         toast("Personnage créé ! Placez son jeton depuis l'onglet Cartes.");
+      });
+    });
+    content.querySelector("#btn-import-pc").addEventListener("click", () => {
+      Player.openImportCharacterModal(pc => {
+        session.characters.push(pc);
+        chron("🧝", `${pc.name} rejoint la campagne (import JSON)`);
+        commit();
+        renderPlayersTab(content);
+        toast(`${pc.name} importé !`);
       });
     });
   }
@@ -1659,18 +2043,81 @@ const DM = (() => {
             <button class="small" data-d20="desavantage">Désavantage</button>
           </div>
           <h3 class="mt">📜 Journal des dés (partagé)</h3>
-          <div id="dm-roll-log" class="roll-log scroll-y" style="max-height:320px"></div>
+          <div id="dm-roll-log" class="roll-log scroll-y" style="max-height:260px"></div>
+          <h3 class="mt">📊 Statistiques de la table</h3>
+          <div id="dice-stats" class="mt"></div>
         </div>
         <div class="panel">
           <h3>📝 Notes de session</h3>
-          <textarea id="dm-notes" rows="14" placeholder="Scène en cours, PNJ rencontrés, trésors distribués, quêtes…">${esc(session.notes)}</textarea>
+          <textarea id="dm-notes" rows="10" placeholder="Scène en cours, PNJ rencontrés, trésors distribués, quêtes…">${esc(session.notes)}</textarea>
           <div class="muted tiny mt">Sauvegarde automatique.</div>
+          <h3 class="mt">💬 Chat de table</h3>
+          <div id="dm-chat" class="chat-log scroll-y"></div>
+          <div class="row mt">
+            <input id="dm-chat-input" placeholder="Message aux joueurs…" style="flex:1" maxlength="500">
+            <button class="small primary" id="dm-chat-send">Envoyer</button>
+          </div>
         </div>
       </div>
     `;
     bindDiceUI(content, "MJ");
     const notesEl = content.querySelector("#dm-notes");
     notesEl.addEventListener("input", () => { session.notes = notesEl.value; commit(); });
+    renderDiceStats(content.querySelector("#dice-stats"));
+    bindChatUI(content.querySelector("#dm-chat"), content.querySelector("#dm-chat-input"), content.querySelector("#dm-chat-send"), "MJ");
+  }
+
+  function renderDiceStats(el) {
+    if (!el) return;
+    const byWho = {};
+    (session.diceLog || []).forEach(e => {
+      const w = byWho[e.who] = byWho[e.who] || { n: 0, crit: 0, fail: 0 };
+      w.n++;
+      if (e.crit) w.crit++;
+      if (e.fail) w.fail++;
+    });
+    const rows = Object.entries(byWho).sort((a, b) => b[1].n - a[1].n);
+    el.innerHTML = rows.length ? "" : `<div class="tiny muted">Les lancers de dés alimenteront ces statistiques (300 derniers).</div>`;
+    rows.forEach(([who, w]) => {
+      const d = document.createElement("div");
+      d.className = "stats-row";
+      d.innerHTML = `<strong>${esc(who)}</strong>
+        <div class="grow tiny muted">${w.n} lancer${w.n > 1 ? "s" : ""}</div>
+        ${w.crit ? `<span class="badge gold">⭐ ${w.crit} crit.</span>` : ""}
+        ${w.fail ? `<span class="badge">💀 ${w.fail} éch.</span>` : ""}`;
+      el.appendChild(d);
+    });
+  }
+
+  function renderChatLog(el) {
+    if (!el) return;
+    const msgs = session.chat || [];
+    el.innerHTML = msgs.length ? "" : `<div class="tiny muted" style="padding:.4rem">Aucun message. Discutez ici — les joueurs voient la même conversation.</div>`;
+    msgs.forEach(m => {
+      const d = document.createElement("div");
+      d.className = "chat-msg" + (m.who === "MJ" ? " mj" : "");
+      d.innerHTML = `<div class="chat-who">${esc(m.who)}</div><div class="chat-text">${esc(m.text)}</div>`;
+      el.appendChild(d);
+    });
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function sendChat(who, text) {
+    const v = (text || "").trim();
+    if (!v) return;
+    session.chat = session.chat || [];
+    session.chat.push({ t: Date.now(), who, text: v });
+    if (session.chat.length > 200) session.chat = session.chat.slice(-200);
+    commit();
+    renderChatLog(document.getElementById("dm-chat"));
+  }
+
+  function bindChatUI(logEl, input, btn, who) {
+    if (!logEl || !input || !btn) return;
+    renderChatLog(logEl);
+    const send = () => { sendChat(who, input.value); input.value = ""; input.focus(); };
+    btn.addEventListener("click", send);
+    input.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
   }
 
   function bindDiceUI(scope, who) {
@@ -1713,7 +2160,7 @@ const DM = (() => {
       crit: !!crit, fail: !!fail,
       time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
     });
-    session.diceLog = session.diceLog.slice(0, 60);
+    session.diceLog = session.diceLog.slice(0, 300);
     commit();
   }
 

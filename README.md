@@ -25,6 +25,58 @@ node server.js 4242
 
 Chaque sauvegarde est diffusée en temps réel (SSE) et mise en miroir dans `data-sessions.json`. Sans ce serveur, tout fonctionne comme avant (localStorage local).
 
+## Installer avec CasaOS / Docker (recommandé)
+
+L'application peut tourner en permanence sur votre machine via Docker, et s'intégrer à **CasaOS** comme n'importe quelle autre app. Les données (campagnes SQLite + images/musiques téléversées) sont alors stockées **sur le disque** dans le dossier `data/` et survivent aux redémarrages.
+
+### Méthode A — en ligne de commande
+
+1. Récupérer le dépôt :
+
+```bash
+cd ~
+git clone -b main https://github.com/EnzoRpn/D-DTestPerso.git DnD7
+cd DnD7
+```
+
+2. Construire et lancer le conteneur (port **4242**) :
+
+```bash
+docker compose up -d --build
+```
+
+3. Ouvrir `http://<ip-de-votre-pc>:4242` (sur le PC lui-même : `http://localhost:4242`).
+
+Les données sont persistées dans `~/DnD7/data/` (base SQLite + `uploads/`). **Pour tout sauvegarder, copiez simplement ce dossier.**
+
+4. Mettre à jour vers une nouvelle version :
+
+```bash
+cd ~/DnD7
+git pull origin main
+docker compose up -d --build
+```
+
+Les données existantes sont conservées (elles vivent dans `data/`, hors du conteneur).
+
+### Méthode B — via l'interface CasaOS
+
+1. Ouvrir CasaOS → **Apps** (Applications) → bouton **＋** en haut à droite → **Custom Install** (Installation personnalisée).
+2. Choisir l'onglet **Docker Compose** (pas « Image ») et coller le contenu du fichier [`docker-compose.yml`](docker-compose.yml) du dépôt.
+3. Facultatif : dans l'onglet « Paramètres », vérifier le port (`4242`) et le dossier de données (`./data`).
+4. Cliquer sur **Install / Deploy**. L'app « Griffes & Sortilèges » apparaît dans le tableau de bord CasaOS et démarre automatiquement à chaque démarrage du PC.
+5. Cliquer sur l'icône de l'app dans CasaOS pour l'ouvrir sur le port 4242.
+
+> Le conteneur utilise `node:24-alpine` et l'API native `node:sqlite` : aucune dépendance à installer, l'image fait quelques dizaines de Mo.
+
+### Sans Docker (Node seul)
+
+```bash
+node server.js 4242
+```
+
+La base SQLite et les fichiers téléversés sont alors créés dans le dossier de l'application (variable d'environnement `DATA_DIR` pour choisir un autre emplacement).
+
 Si le port 4242 est déjà occupé, deux options :
 
 ```bash
@@ -66,13 +118,32 @@ python3 -m http.server 0
 
 ## Données
 
-- Sauvegarde automatique dans le `localStorage` du navigateur (par campagne)
+- **Avec le serveur Node / Docker** : campagnes dans une base **SQLite** (`data/dnd.sqlite`, ou JSON de secours) et fichiers téléversés (images, musiques) sur le **disque** dans `data/uploads/` — tout tient dans le dossier `data/`, facile à sauvegarder.
+- **Sans serveur** : sauvegarde automatique dans le `localStorage` du navigateur (par campagne) ; les images personnalisées sont stockées en dataURL (limitées à ~1,5 Mo).
 - **Export / import JSON** d'une campagne pour partager ou sauvegarder
-- Aucune donnée ne quitte votre machine
+- Aucune donnée ne quitte votre machine (le serveur ne parle qu'à votre réseau local).
 
 ## Assets
 
 Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https://game-icons.net/) sous licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) — voir `assets/icons/LICENSE.md`. Les textures de terrain sont générées procéduralement (aucune image externe requise).
+
+## Nouveautés v7.0 — serveur robuste, Docker/CasaOS, immersion
+
+| # | Fonctionnalité | Où la trouver |
+|---|---|---|
+| 1 | **Base de données SQLite** côté serveur (`node:sqlite`, zéro dépendance) avec migration automatique de l'ancien JSON ; fallback JSON si indisponible | Automatique avec `node server.js` ou Docker (dossier `data/`) |
+| 2 | **Images et musiques stockées sur le disque** (`data/uploads/`) au lieu de gros JSON : téléversement via le serveur, servi en `/uploads/`, whitelist d'extensions, 20 Mo max | Inspecteur de jeton → 🖼️ Image ; Handouts ; Bibliothèque musicale |
+| 3 | **Synchronisation par diff** : seules les campagnes réellement modifiées circulent entre appareils (hash par campagne) — réseau et CPU réduits, idéal pour les longues sessions | Automatique dès que le serveur est utilisé |
+| 4 | **Ligne de vue & éclairage dynamique** : murs et portes bloquent la vision, halo de lumière autour de chaque PJ, zones hors de vue assombries (bouton 💡 « Éclairage ») | Barre de la carte MJ → 💡 ; les joueurs voient l'éclairage si activé |
+| 5 | **Chat intégré** MJ ⇄ joueurs (messages conservés dans la campagne, 200 derniers) | Onglet 🎲 Dés & Notes côté MJ ; onglet 💬 Table côté joueur |
+| 6 | **États automatiques** : Entravé/Paralysé bloquent le déplacement du jeton, Aveuglé réduit la vision, 0 PV = jeton grisé ☠️ + entrée au chronique ; puces d'états dans l'inspecteur | Tracker de combat → états ; l'effet s'applique tout seul sur la carte |
+| 7 | **Import de personnage JSON** (format tolérant : D&D Beyond, AideDND, exports maison) | Côté MJ : bouton « Importer » (onglet 👥) ; côté joueur : bouton « Importer un JSON » |
+| 8 | **Handouts partagés** : documents (texte, image, carte) poussés aux joueurs avec notification sonore et popup | Onglet MJ 📜 Handouts ; onglet joueur 📋 Table |
+| 9 | **Chronique de campagne** : journal automatique (rencontres, trésors, morts, combat) + entrées manuelles, 200 dernières | Onglet MJ ⏳ Chronique |
+| 10 | **Playlist musicale téléversée** (mp3/ogg/wav/m4a) : MJ diffuse, joueurs écoutent en un clic (respect des règles d'autoplay des navigateurs) | Onglet MJ 🎵 Musique ; carte « Écouter » côté joueur |
+| 11 | **Statistiques de table** : dés lancés, critiques et échecs par personne | Onglet MJ 🎲 Dés & Notes → panneau 📊 Stats |
+| 12 | **Performances longues sessions** : rafraîchissement incrémental des terrains, mise à jour ciblée du DOM des jetons, déplacement au `requestAnimationFrame` | Automatique (aucun réglage) |
+| 13 | **Installation Docker / CasaOS** en un `docker compose up -d --build` | Voir « Installer avec CasaOS / Docker » ci-dessus |
 
 ## Nouveautés v6.0 — les 13 fonctionnalités
 
@@ -108,7 +179,7 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 
 ## Vérifier sa version
 
-Un badge de version (**v6.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v7.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

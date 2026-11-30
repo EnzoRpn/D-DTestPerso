@@ -397,6 +397,7 @@ const MapView = (() => {
         + (tk.prop ? " prop" : "")
         + (tk.hidden ? " hidden-token" : "")
         + (tk.loot ? " has-loot" : "")
+        + (tk.maxHp && tk.hp <= 0 ? " dead" : "")
         + (opts.selectedId === tk.id ? " selected" : "");
       el.style.width = size + "px";
       el.style.height = size + "px";
@@ -453,6 +454,174 @@ const MapView = (() => {
 
   function setTextureReadyCallback(fn) { onTextureReady = fn; }
 
+  /* ===== v7 — Ligne de vue & éclairage dynamique =====
+     Les murs et portes bloquent la vision. Sources : jetons PJ non cachés.
+     Rayon par jeton (vision, défaut 6 cases) ; "Aveuglé" -> 1 case. */
+  const LOS_BLOCKERS = { wall: true, door: true };
+
+  function tokenVisionRadius(tk) {
+    if (tk.conditions && tk.conditions.includes("Aveuglé")) return 1;
+    return tk.vision || 6;
+  }
+
+  function visionSources(map, tokens) {
+    return (tokens || [])
+      .filter(t => t.mapId === map.id && t.kind === "pc" && !t.hidden && !t.prop)
+      .map(t => ({ x: t.x, y: t.y, radius: tokenVisionRadius(t) }));
+  }
+
+  function lineIsClear(map, x0, y0, x1, y1) {
+    let dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+    const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx - dy, x = x0, y = y0;
+    while (!(x === x1 && y === y1)) {
+      const e2 = 2 * err;
+      if (e2 > -dy) { err -= dy; x += sx; }
+      if (e2 < dx) { err += dx; y += sy; }
+      if (x === x1 && y === y1) break;
+      if (LOS_BLOCKERS[map.terrain[cellKey(x, y)]]) return false;
+    }
+    return true;
+  }
+
+  /* Calcule ce qui est éclairé : { sources, lit:Set("x,y"), inRadius:Set } */
+  function computeVision(map, tokens) {
+    const lit = new Set(), inRadius = new Set();
+    const sources = visionSources(map, tokens);
+    for (const src of sources) {
+      const r = src.radius;
+      for (let y = Math.max(0, src.y - r); y <= Math.min(map.rows - 1, src.y + r); y++) {
+        for (let x = Math.max(0, src.x - r); x <= Math.min(map.cols - 1, src.x + r); x++) {
+          const dx = x - src.x, dy = y - src.y;
+          if (dx * dx + dy * dy > r * r + r) continue;
+          inRadius.add(cellKey(x, y));
+          if (lineIsClear(map, src.x, src.y, x, y)) lit.add(cellKey(x, y));
+        }
+      }
+    }
+    return { sources, lit, inRadius };
+  }
+
+  /* Voile d'obscurité + trous lumineux autour des PJ + cellules mémorisées. */
+  function renderLighting(canvas, map, tokens) {
+    const ctx = canvas.getContext("2d");
+    const w = map.cols * CELL, h = map.rows * CELL;
+    canvas.width = w; canvas.height = h;
+    ctx.clearRect(0, 0, w, h);
+    const vis = computeVision(map, tokens);
+    if (!vis.sources.length) return vis;
+
+    ctx.fillStyle = "rgba(4,3,10,.72)";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-out";
+    for (const src of vis.sources) {
+      const cx = src.x * CELL + CELL / 2, cy = src.y * CELL + CELL / 2, R = src.radius * CELL;
+      const g = safeGradient(ctx.createRadialGradient(cx, cy, CELL * .3, cx, cy, R));
+      g.addColorStop(0, "rgba(0,0,0,1)");
+      g.addColorStop(.7, "rgba(0,0,0,.85)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+
+    /* Cellules à portée mais derrière un mur : masquées. */
+    ctx.fillStyle = "rgba(4,3,10,.82)";
+    for (const k of vis.inRadius) {
+      if (!vis.lit.has(k)) {
+        const [x, y] = k.split(",");
+        ctx.fillRect(+x * CELL, +y * CELL, CELL, CELL);
+      }
+    }
+    /* Cellules mémorisées : brouillard levé mais hors de la lumière actuelle. */
+    ctx.fillStyle = "rgba(4,3,10,.42)";
+    for (let y = 0; y < map.rows; y++) {
+      for (let x = 0; x < map.cols; x++) {
+        const k = cellKey(x, y);
+        if (!map.fog[k] && !vis.lit.has(k)) ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+      }
+    }
+    return vis;
+  }
+
+  /* ===== v7 — Mise à jour ciblée d'un jeton (sans tout redessiner) ===== */
+  function updateToken(layer, tk, opts) {
+    opts = opts || {};
+    const el = layer.querySelector(`[data-token-id="${tk.id}"]`);
+    if (!el) return false;
+    const size = CELL * (tk.size || 1);
+    el.style.left = (tk.x * CELL) + "px";
+    el.style.top = (tk.y * CELL) + "px";
+    el.style.width = size + "px";
+    el.style.height = size + "px";
+    el.classList.toggle("dead", !!(tk.maxHp && tk.hp <= 0));
+    el.classList.toggle("hidden-token", !!tk.hidden);
+    el.classList.toggle("has-loot", !!tk.loot);
+    const bar = el.querySelector(".token-hp > div");
+    if (bar && tk.maxHp) bar.style.width = hpPercent(tk.hp, tk.maxHp) + "%";
+    const tag = el.querySelector(".token-hp-tag");
+    if (tag) {
+      if (shouldShowHp(tk, opts)) tag.textContent = tk.hp + "/" + tk.maxHp;
+      else tag.remove();
+    } else if (shouldShowHp(tk, opts)) {
+      const t2 = document.createElement("div");
+      t2.className = "token-hp-tag";
+      t2.textContent = tk.hp + "/" + tk.maxHp;
+      el.appendChild(t2);
+    }
+    el.title = tk.prop ? tk.name : `${tk.name} — ${tk.hp}/${tk.maxHp} PV (CA ${tk.ac})`;
+    return true;
+  }
+
+  /* ===== v7 — Redessin incrémental : ne repeint que les cellules fournies ===== */
+  function drawTerrainCells(canvas, map, cells) {
+    if (!Array.isArray(cells) || !cells.length) return;
+    const th = theme(map);
+    const ctx = canvas.getContext("2d");
+    let pattern = null;
+    if (th.tex) {
+      const cached = texCache[th.tex];
+      if (cached) pattern = typeof ctx.createPattern === "function" ? ctx.createPattern(cached, "repeat") : null;
+      else themeTexture(th);
+    }
+    for (const c of cells) {
+      const x = c.x, y = c.y;
+      if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) continue;
+      const px = x * CELL, py = y * CELL;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(px, py, CELL, CELL); ctx.clip();
+      if (pattern) {
+        ctx.fillStyle = pattern;
+        ctx.fillRect(px, py, CELL, CELL);
+      } else {
+        ctx.fillStyle = hash2(x, y, 1) > .5 ? th.floor : th.floor2;
+        ctx.fillRect(px, py, CELL, CELL);
+        ctx.fillStyle = "rgba(0,0,0," + (hash2(x, y, 2) * 0.08).toFixed(3) + ")";
+        ctx.fillRect(px, py, CELL, CELL);
+      }
+      const t = map.terrain[cellKey(x, y)];
+      if (!pattern && !t) floorDetail(ctx, map, x, y, px, py, th);
+      if (t === "wall") drawWall(ctx, map, x, y, px, py, th);
+      else if (t === "water") drawWater(ctx, map, x, y, px, py);
+      else if (t === "lava") drawLava(ctx, x, y, px, py);
+      else if (t === "door") drawDoor(px, py);
+      else if (t === "pit") drawPit(px, py);
+      else if (t === "difficult") drawDifficult(ctx, map, x, y, px, py);
+      else if (t === "arbre") drawTree(ctx, x, y, px, py);
+      else if (t === "rocher") drawRock(ctx, x, y, px, py);
+      else if (t === "escaliers") drawStairs(px, py);
+      else if (t) {
+        ctx.fillStyle = TERRAIN_TYPES[t].color;
+        ctx.fillRect(px, py, CELL, CELL);
+      }
+      ctx.strokeStyle = th.grid;
+      ctx.strokeRect(px + .5, py + .5, CELL, CELL);
+      ctx.restore();
+    }
+  }
+
   /* ===== Effets visuels : dégâts flottants, flash de coup, météo ===== */
   function showDamage(layer, tk, delta) {
     if (!layer || !delta) return;
@@ -493,5 +662,5 @@ const MapView = (() => {
     }
   }
 
-  return { CELL, PING_MS, THEMES, WEATHERS, theme, cellKey, hash2, drawTerrain, drawFogLayer, renderTokens, shouldShowHp, addPing, renderPings, pixelToCell, setTextureReadyCallback, showDamage, hitFlash, renderWeather };
+  return { CELL, PING_MS, THEMES, WEATHERS, theme, cellKey, hash2, drawTerrain, drawFogLayer, renderTokens, shouldShowHp, addPing, renderPings, pixelToCell, setTextureReadyCallback, showDamage, hitFlash, renderWeather, computeVision, renderLighting, updateToken, drawTerrainCells, tokenVisionRadius };
 })();
