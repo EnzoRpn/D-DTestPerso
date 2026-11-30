@@ -8,6 +8,7 @@ const Player = (() => {
   let charId = null;
   let pingMode = false;
   let movePath = [];
+  let spawnFlashId = null;
 
   function createCharacter() {
     return {
@@ -419,7 +420,9 @@ ${listIconHTML(pc, "🧝")}
             <div class="card"><div class="tiny muted">Points de vie</div>
               <div class="row mt"><button class="small" id="pc-hp-minus">−1</button>
               <strong>${pc.hpCurrent}/${pc.hpMax}</strong>${pc.hpTemp ? ` <span class="badge blue">+${pc.hpTemp} temp</span>` : ""}
-              <button class="small" id="pc-hp-plus">+1</button></div>
+              <button class="small" id="pc-hp-plus">+1</button>
+              <div class="row mt"><button class="small" id="pc-rest-short">🌙 Repos court</button>
+              <button class="small" id="pc-rest-long">🛏️ Repos long</button></div></div>
               <div class="hpbar ${pc.hpCurrent <= pc.hpMax * .3 ? "low" : pc.hpCurrent <= pc.hpMax * .6 ? "mid" : ""}"><div style="width:${hpPercent(pc.hpCurrent, pc.hpMax)}%"></div></div>
             </div>
             <div class="card"><div class="tiny muted">Classe d'armure</div><strong style="font-size:1.5rem">${pc.ac}</strong></div>
@@ -430,10 +433,28 @@ ${listIconHTML(pc, "🧝")}
             <div class="card"><div class="tiny muted">Bourse</div><strong>${pc.money.po} po</strong> <span class="muted tiny">· ${pc.money.pp} pp · ${pc.money.pc} pc</span></div>
             <div class="card"><div class="tiny muted">État</div><strong>${pc.hpCurrent <= 0 ? "☠️ À 0 PV" : "🩺 Stable"}</strong></div>
           </div>
+          <div class="card mt" id="fx-card">
+            <div class="tiny muted">✨ Effets actifs <span class="muted tiny">(décomptés à chaque round par le MJ)</span></div>
+            <div id="fx-list" class="mt"></div>
+            <div class="row mt">
+              <input id="fx-name" placeholder="Effet (Blessure, Bénédiction…)" style="flex:1" maxlength="40">
+              <input id="fx-rounds" type="number" min="1" max="99" value="10" style="width:76px" title="Rounds restants">
+              <button class="small primary" id="fx-add">+ Ajouter</button>
+            </div>
+          </div>
         </div>
         <div class="panel">
           <h3>Compétences</h3>
           <div id="skills-list"></div>
+          <h3 class="mt">🎒 Sac &amp; poids</h3>
+          <div id="inv-list"></div>
+          <div class="row mt">
+            <input id="inv-name" placeholder="Objet" style="flex:1" maxlength="40">
+            <input id="inv-qty" type="number" min="1" value="1" style="width:64px" title="Quantité">
+            <input id="inv-w" type="number" min="0" step="0.1" value="1" style="width:80px" title="Poids unitaire (kg)">
+            <button class="small primary" id="inv-add">+ Ajouter</button>
+          </div>
+          <div class="tiny mt" id="inv-total"></div>
           <h3 class="mt">Équipement (SRD 5.1)</h3>
           <div class="row">
             <div class="field" style="flex:1;min-width:180px"><label>Armure</label>
@@ -507,6 +528,28 @@ ${listIconHTML(pc, "🧝")}
       pc.hpCurrent = Math.min(pc.hpMax, pc.hpCurrent + 1);
       syncHpToCombat(pc); Store.save(); renderMain();
     });
+    content.querySelector("#pc-rest-short").addEventListener("click", () => {
+      pc.effects = pc.effects || [];
+      const heal = Math.min(pc.hpMax - pc.hpCurrent, Dice.roll((pc.level || 1) + "d8").total);
+      pc.hpCurrent += heal;
+      session.chronicle = session.chronicle || [];
+      session.chronicle.unshift({ t: Date.now(), icon: "🌙", text: `${pc.name} prend un repos court et récupère ${heal} PV` });
+      if (session.chronicle.length > 200) session.chronicle = session.chronicle.slice(0, 200);
+      if (window.Sound) { try { Sound.loot(); } catch (e) {} }
+      toast(`🌙 Repos court : +${heal} PV`);
+      syncHpToCombat(pc); Store.save(); renderMain();
+    });
+    content.querySelector("#pc-rest-long").addEventListener("click", () => {
+      pc.effects = [];
+      const healed = pc.hpMax - pc.hpCurrent;
+      pc.hpCurrent = pc.hpMax; pc.hpTemp = 0;
+      session.chronicle = session.chronicle || [];
+      session.chronicle.unshift({ t: Date.now(), icon: "🛏️", text: `${pc.name} prend un repos long et récupère tout (${healed} PV)` });
+      if (session.chronicle.length > 200) session.chronicle = session.chronicle.slice(0, 200);
+      if (window.Sound) { try { Sound.loot(); } catch (e) {} }
+      toast(`🛏️ Repos long : PV restaurés (${pc.hpMax})`);
+      syncHpToCombat(pc); Store.save(); renderMain();
+    });
     content.querySelector("#pc-notes").addEventListener("input", e => {
       pc.personalNotes = e.target.value; Store.save();
     });
@@ -514,6 +557,73 @@ ${listIconHTML(pc, "🧝")}
       openSheetEditor(pc, () => { Store.save(); renderMain(); });
     });
     content.querySelector("#btn-print").addEventListener("click", () => { window.print(); });
+    pc.effects = pc.effects || [];
+    pc.inventory = pc.inventory || [];
+    const renderFx = () => {
+      const el = content.querySelector("#fx-list");
+      if (!el) return;
+      el.innerHTML = pc.effects.length ? "" : `<span class="tiny muted">Aucun effet actif</span>`;
+      pc.effects.forEach((f, i) => {
+        const row = document.createElement("div");
+        row.className = "skill-row";
+        row.innerHTML = `<span>${esc(f.name)} <span class="badge ${f.rounds <= 2 ? "red" : "blue"}">⏱️ ${f.rounds} round${f.rounds > 1 ? "s" : ""}</span></span>`;
+        const x = document.createElement("button");
+        x.className = "small ghost icon";
+        x.textContent = "✕";
+        x.title = "Dissiper";
+        x.addEventListener("click", () => { pc.effects.splice(i, 1); Store.save(); renderFx(); });
+        row.appendChild(x);
+        el.appendChild(row);
+      });
+    };
+    content.querySelector("#fx-add").addEventListener("click", () => {
+      const name = content.querySelector("#fx-name").value.trim();
+      const rounds = Math.max(1, parseInt(content.querySelector("#fx-rounds").value, 10) || 10);
+      if (!name) { toast("Donnez un nom à l'effet", "error"); return; }
+      pc.effects.push({ name, rounds });
+      content.querySelector("#fx-name").value = "";
+      Store.save(); renderFx();
+      toast("✨ Effet ajouté : " + name);
+    });
+    renderFx();
+    const renderInv = () => {
+      const el = content.querySelector("#inv-list");
+      if (!el) return;
+      el.innerHTML = pc.inventory.length ? "" : `<span class="tiny muted">Sac vide</span>`;
+      pc.inventory.forEach((it, i) => {
+        const row = document.createElement("div");
+        row.className = "skill-row";
+        row.innerHTML = `<span class="grow">${esc(it.name)} <span class="badge blue">×${it.qty}</span> <span class="muted tiny">${(it.qty * (it.w || 0)).toFixed(1)} kg</span></span>`;
+        const minus = document.createElement("button");
+        minus.className = "small ghost icon"; minus.textContent = "−";
+        minus.title = "Retirer 1";
+        minus.addEventListener("click", () => { it.qty = Math.max(1, it.qty - 1); Store.save(); renderInv(); });
+        const plus = document.createElement("button");
+        plus.className = "small ghost icon"; plus.textContent = "+";
+        plus.title = "Ajouter 1";
+        plus.addEventListener("click", () => { it.qty += 1; Store.save(); renderInv(); });
+        const del = document.createElement("button");
+        del.className = "small ghost icon"; del.textContent = "✕"; del.title = "Jeter";
+        del.addEventListener("click", () => { pc.inventory.splice(i, 1); Store.save(); renderInv(); });
+        row.appendChild(minus); row.appendChild(plus); row.appendChild(del);
+        el.appendChild(row);
+      });
+      const total = pc.inventory.reduce((a, it) => a + it.qty * (it.w || 0), 0);
+      const cap = (pc.abilities && pc.abilities.for ? pc.abilities.for : 10) * 7.5;
+      const totEl = content.querySelector("#inv-total");
+      if (totEl) totEl.innerHTML = `Poids total : <strong>${total.toFixed(1)} kg</strong> / capacité ${cap} kg` + (total > cap ? ` <span class="badge red">Trop lourd !</span>` : "");
+    };
+    content.querySelector("#inv-add").addEventListener("click", () => {
+      const name = content.querySelector("#inv-name").value.trim();
+      const qty = Math.max(1, parseInt(content.querySelector("#inv-qty").value, 10) || 1);
+      const w = Math.max(0, parseFloat(content.querySelector("#inv-w").value) || 0);
+      if (!name) { toast("Donnez un nom à l'objet", "error"); return; }
+      pc.inventory.push({ id: Store.uid("it"), name, qty, w });
+      content.querySelector("#inv-name").value = "";
+      Store.save(); renderInv();
+      toast("🎒 Objet ajouté : " + name);
+    });
+    renderInv();
 
     const syncAc = () => {
       pc.ac = armorAC(pc);
@@ -629,6 +739,9 @@ ${listIconHTML(pc, "🧝")}
       respectFog: true, hideInvisible: true,
       showMonsterHp: session.showMonsterHp,
       selectedId: session.tokens.find(t => t.characterId === pc.id)?.id,
+      spawnId: spawnFlashId,
+      turnTokenId: playerTurnTokenId(pc, m),
+      aliasMode: true,
     });
     MapView.renderPings(pingsLayer, session, m);
     MapView.setPingNotifyCallback(p => {
@@ -732,7 +845,8 @@ ${listIconHTML(pc, "🧝")}
         Store.save();
         MapView.renderTokens(layer, m, session.tokens, {
           respectFog: true, hideInvisible: true, showMonsterHp: session.showMonsterHp,
-          selectedId: me.id,
+          selectedId: me.id, spawnId: spawnFlashId,
+          turnTokenId: playerTurnTokenId(pc, m), aliasMode: true,
         });
         if (m.light) MapView.renderLighting(lightCanvas, m, session.tokens);
         updateSpatial(m, pc);
@@ -827,7 +941,8 @@ ${listIconHTML(pc, "🧝")}
       Store.save();
       MapView.renderTokens(canv.layer, m, session.tokens, {
         respectFog: true, hideInvisible: true, showMonsterHp: session.showMonsterHp,
-        selectedId: me.id,
+        selectedId: me.id, spawnId: spawnFlashId,
+        turnTokenId: playerTurnTokenId(pc, m), aliasMode: true,
       });
       if (m.light) MapView.renderLighting(canv.lightCanvas, m, session.tokens);
       updateSpatial(m, pc);
@@ -888,6 +1003,13 @@ ${listIconHTML(c, "👤")}
       <div class="muted tiny mt">🏃 En combat, cliquez une case adjacente (autant de fois que votre vitesse le permet), puis recliquez la dernière case pour valider. Cliquez votre jeton pour annuler le chemin.</div>`;
   }
 
+  function playerTurnTokenId(pc, m) {
+    if (!session.combat || !session.combat.active) return null;
+    const cb = session.combatants && session.combatants[session.combat.turnIndex];
+    if (!cb || cb.characterId !== pc.id) return null;
+    const tk = session.tokens.find(t => t.characterId === pc.id && (!m || t.mapId === m.id));
+    return tk ? tk.id : null;
+  }
   /* ===== v12 — placement du jeton joueur, Dash, attaque au contact ===== */
   function findFreeCell(m) {
     const cx = Math.floor(m.cols / 2), cy = Math.floor(m.rows / 2);
@@ -913,6 +1035,8 @@ ${listIconHTML(c, "👤")}
       icon: pc.icon || "🧝", color: "#4a7fb5", size: 1, monsterId: null,
       conditions: [], showHp: true, hidden: false, prop: false, loot: null,
     });
+    spawnFlashId = session.tokens[session.tokens.length - 1].id;
+    setTimeout(() => { spawnFlashId = null; }, 1200);
     session.chronicle = session.chronicle || [];
     session.chronicle.unshift({ t: Date.now(), icon: "🧝", text: `${pc.name} place son jeton sur ${m.name}` });
     if (session.chronicle.length > 200) session.chronicle = session.chronicle.slice(0, 200);
@@ -1103,6 +1227,12 @@ ${listIconHTML(c, "👤")}
             <span class="badge gold" id="pl-time-badge" title="Date de campagne"></span>
           </div>
           <div id="pl-handouts"></div>
+          <h3 class="mt">🗒️ Notes du groupe</h3>
+          <div id="pn-list" class="scroll-y" style="max-height:180px"></div>
+          <div class="row mt">
+            <input id="pn-input" placeholder="Ajouter une note partagée…" style="flex:1" maxlength="300">
+            <button class="small primary" id="pn-add">Noter</button>
+          </div>
           <h3 class="mt">📖 Journal de campagne</h3>
           <div id="pl-quest" class="scroll-y" style="max-height:260px"></div>
           <h3 class="mt">🎵 Ambiance</h3>
@@ -1138,6 +1268,31 @@ ${listIconHTML(c, "👤")}
     };
     sendBtn.addEventListener("click", send);
     input.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+
+    session.partyNotes = session.partyNotes || [];
+    const pnList = content.querySelector("#pn-list");
+    const renderPn = () => {
+      pnList.innerHTML = session.partyNotes.length ? "" : `<div class="tiny muted">Aucune note du groupe pour l'instant.</div>`;
+      session.partyNotes.forEach(n => {
+        const row = document.createElement("div");
+        row.className = "chat-msg" + (n.who === "MJ" ? " mj" : "");
+        row.innerHTML = `<div class="chat-who">${esc(n.who || "?")}</div><div class="chat-text">${esc(n.text)}</div>`;
+        pnList.appendChild(row);
+      });
+    };
+    renderPn();
+    const pnAdd = () => {
+      const v = content.querySelector("#pn-input").value.trim();
+      if (!v) return;
+      session.partyNotes.unshift({ t: Date.now(), who: pc.name, text: v });
+      if (session.partyNotes.length > 100) session.partyNotes = session.partyNotes.slice(0, 100);
+      Store.save();
+      content.querySelector("#pn-input").value = "";
+      renderPn();
+      toast("🗒️ Note ajoutée aux notes du groupe");
+    };
+    content.querySelector("#pn-add").addEventListener("click", pnAdd);
+    content.querySelector("#pn-input").addEventListener("keydown", e => { if (e.key === "Enter") pnAdd(); });
 
     const hList = content.querySelector("#pl-handouts");
     const handouts = (session.handouts || []).filter(h => h.pushedAt);

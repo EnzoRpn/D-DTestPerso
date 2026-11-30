@@ -297,6 +297,10 @@ const MapView = (() => {
     { key: "canyon", name: "Canyon" },
     { key: "palais", name: "Palais" },
     { key: "ruines", name: "Ruines" },
+    { key: "eglise", name: "Église" },
+    { key: "desert", name: "Désert" },
+    { key: "ile", name: "Île" },
+    { key: "souterrain", name: "Donjon profond" },
   ];
   const bgCache = {};
   let customBg = { url: null, img: null };
@@ -450,13 +454,16 @@ const MapView = (() => {
       if (opts.respectFog && map.fog[cellKey(tk.x, tk.y)]) continue;
       const size = CELL * (tk.size || 1);
       const el = document.createElement("div");
+      const displayName = opts.aliasMode && tk.alias ? tk.alias : tk.name;
       el.className = "token"
         + (tk.kind === "pc" ? " pc" : "")
         + (tk.prop ? " prop" : "")
         + (tk.hidden ? " hidden-token" : "")
         + (tk.loot ? " has-loot" : "")
         + (tk.maxHp && tk.hp <= 0 ? " dead" : "")
-        + (opts.selectedId === tk.id ? " selected" : "");
+        + (opts.selectedId === tk.id ? " selected" : "")
+        + (opts.turnTokenId === tk.id ? " turn-token" : "")
+        + (opts.spawnId === tk.id ? " token-spawn" : "");
       el.style.width = size + "px";
       el.style.height = size + "px";
       el.style.left = (tk.x * CELL) + "px";
@@ -464,7 +471,7 @@ const MapView = (() => {
       el.style.background = tk.color || "#8a5a2c";
       el.style.fontSize = Math.floor(size * 0.55) + "px";
       el.dataset.tokenId = tk.id;
-      el.title = tk.prop ? tk.name : `${tk.name} — ${tk.hp}/${tk.maxHp} PV (CA ${tk.ac})`;
+      el.title = tk.prop ? displayName : `${displayName} — ${tk.hp}/${tk.maxHp} PV (CA ${tk.ac})`;
       const hpBar = (!tk.prop && tk.maxHp)
         ? `<div class="token-hp"><div style="width:${hpPercent(tk.hp, tk.maxHp)}%"></div></div>` : "";
       const hpTag = shouldShowHp(tk, opts)
@@ -476,7 +483,7 @@ const MapView = (() => {
         ${hpTag}
         ${conds ? `<div class="token-conds">${conds}</div>` : ""}
         ${tk.loot ? '<div class="loot-badge" title="Butin à ramasser">✨</div>' : ""}
-        <div class="token-label">${esc(tk.name)}</div>`;
+        <div class="token-label">${esc(displayName)}</div>`;
       layer.appendChild(el);
     }
   }
@@ -745,6 +752,11 @@ const MapView = (() => {
   /* ===== Effets visuels : dégâts flottants, flash de coup, météo ===== */
   function showDamage(layer, tk, delta) {
     if (!layer || !delta) return;
+    const tokEl = layer.querySelector(`[data-token-id="${tk.id}"]`);
+    if (tokEl && delta < 0) {
+      tokEl.classList.add("token-shake");
+      setTimeout(() => tokEl.classList.remove("token-shake"), 480);
+    }
     const el = document.createElement("div");
     el.className = "float-dmg " + (delta < 0 ? "dmg" : "heal");
     el.textContent = (delta > 0 ? "+" : "") + delta;

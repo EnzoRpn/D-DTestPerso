@@ -1095,3 +1095,39 @@ kbd {
   border-color: var(--gold); background: rgba(217,164,65,.1);
   box-shadow: 0 0 12px rgba(217,164,65,.2);
 }
+
+
+/* ===== v13.0 — animations de jetons, bannière de mise à jour, listes effets/sac ===== */
+@keyframes tokenPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(242,193,78,.75), 0 2px 6px rgba(0,0,0,.55); }
+  50% { box-shadow: 0 0 0 7px rgba(242,193,78,0), 0 2px 6px rgba(0,0,0,.55); }
+}
+.token.turn-token {
+  animation: tokenPulse 1.4s ease-in-out infinite;
+  z-index: 6;
+}
+@keyframes tokenShake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-3px, 1px); }
+  40% { transform: translate(3px, -1px); }
+  60% { transform: translate(-2px, -1px); }
+  80% { transform: translate(2px, 1px); }
+}
+.token.token-shake { animation: tokenShake .48s ease-in-out; }
+@keyframes tokenSpawn {
+  from { transform: scale(.3); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.token.token-spawn { animation: tokenSpawn .5s cubic-bezier(.2,1.4,.4,1); }
+
+.update-banner {
+  position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+  z-index: 9999; display: flex; align-items: center; gap: .8rem;
+  padding: .6rem 1.1rem; border-radius: 10px;
+  background: linear-gradient(135deg, #2b2317, #3a2f1c);
+  border: 1px solid var(--gold); color: var(--gold);
+  font-weight: 600; box-shadow: 0 6px 24px rgba(0,0,0,.5);
+  animation: tokenSpawn .4s ease-out;
+}
+#fx-list .skill-row, #inv-list .skill-row { border-bottom: 1px dashed rgba(217,164,65,.15); }
+#fx-list .skill-row:last-child, #inv-list .skill-row:last-child { border-bottom: none; }

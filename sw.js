@@ -1,7 +1,7 @@
-/* ===== sw.js v10 — cache hors-ligne (PWA) =====
+/* ===== sw.js v13 — cache hors-ligne (PWA) =====
    Les fichiers de l'appli sont servis depuis le cache et rafraîchis en tâche de fond ;
    les données (/api/) et les téléversements (/uploads/) restent toujours en ligne. */
-const CACHE = "gs-dnd-v12";
+const CACHE = "gs-dnd-v13";
 const CORE = [
   "./", "./index.html", "./manifest.json",
   "./css/styles.css",
@@ -18,6 +18,13 @@ self.addEventListener("activate", e => {
   e.waitUntil(
     caches.keys()
       .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(deleted => {
+        if (deleted.some(Boolean)) {
+          return self.clients.matchAll({ includeUncontrolled: true }).then(cs =>
+            cs.forEach(c => { try { c.postMessage({ type: "sw-updated" }); } catch (err) {} })
+          );
+        }
+      })
       .then(() => self.clients.claim())
   );
 });

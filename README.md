@@ -156,6 +156,26 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 | 5 | **Nouvelle bannière d'accueil** (table du MJ, bougies, parchemin, dés) | Page d'accueil |
 | 6 | **Direction artistique « Grand Grimoire »** : typographie small-caps, titres dorés en dégradé, panneaux à liseré intérieur, boutons or en relief, onglets segmentés, modales ornées, bulles de chat, frise de chronique, journal de dés stylé, scrollbars et toasts à thème | Partout |
 
+## Nouveautés v13.0 — HD, animations, outils MJ avancés & confort de jeu
+
+| # | Amélioration | Où |
+|---|---|---|
+| 1 | **Fonds de carte HD 2048×1280** (16 décors) + 4 nouveaux environnements : Église, Désert, Île, Donjon profond | Sélecteur de fond (MJ) |
+| 2 | **Portraits HD pour les 50 monstres** du bestiaire (jetons illustrés) | Tous les monstres |
+| 3 | **8 nouvelles icônes de mobilier/décor** : chandelier, lit, autel, puits, échelle, tapis, armure, bannière | Bibliothèque d'assets |
+| 4 | **Animations de jetons** : anneau doré pulsant au tour en cours, tremblement à chaque dégât, apparition en douceur | Carte MJ & joueur |
+| 5 | **Musiques de fond** : +2 morceaux (Exploration, Boss) avec enchaînement automatique — le combat lance la musique de combat, la fin lance le repos | Onglet Musique MJ |
+| 6 | **Duplication** : cartes, jetons et zones dupliquées en un clic (⎘) | Atelier de carte |
+| 7 | **Modèles de rencontre** : sauvegardez vos groupes de combattants et rechargez-les en un clic | Onglet Combat |
+| 8 | **Pseudonymes (alias)** : nom affiché aux joueurs différent du nom réel (« Gobelin inconnu ») | Inspecteur de jeton |
+| 9 | **Suivi des effets à longue durée** : compteur de rounds par effet, décompté automatiquement au changement de round | Fiche joueur + combat |
+| 10 | **CA éditable en direct** dans l'initiative ; fiches modifiables sans quitter le tracker | Onglet Combat |
+| 11 | **Inventaire avec poids** : quantités, poids unitaire, capacité FOR × 7,5 kg, alerte « Trop lourd ! » | Fiche joueur |
+| 12 | **Repos court / long** : dès la fiche, récupération de PV conforme SRD (1d8/niveau, puis tout) | Fiche joueur |
+| 13 | **Notes du groupe** : notes partagées MJ + joueurs, visibles par toute la table | Onglet Table + MJ |
+| 14 | **Bannière « Nouvelle version disponible »** : détection automatique de mise à jour avec bouton Recharger | PWA (service worker) |
+| 15 | **Sauvegarde/restauration complète en un clic** : export/import JSON de toutes les données | Onglet Joueurs MJ |
+
 ## Nouveautés v12.0 — invitations, campagnes prêtes & actions de combat
 
 | Fonction | Détail |
@@ -268,7 +288,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v12.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v13.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

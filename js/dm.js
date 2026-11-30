@@ -323,7 +323,11 @@ const DM = (() => {
     session.maps.forEach(mp => {
       const item = document.createElement("div");
       item.className = "list-item" + (mp.id === session.activeMapId ? " selected" : "");
-      item.innerHTML = `<div class="grow ellip">${esc(mp.name)}</div><span class="badge">${mp.cols}×${mp.rows}</span>`;
+      item.innerHTML = `<div class="grow ellip">${esc(mp.name)}</div><span class="badge">${mp.cols}×${mp.rows}</span><button class="small icon" data-dup="1" title="Dupliquer cette carte (jetons et zones compris)">⍉</button>`;
+      item.querySelector("[data-dup]").addEventListener("click", e => {
+        e.stopPropagation();
+        duplicateMap(mp);
+      });
       item.addEventListener("click", () => {
         session.activeMapId = mp.id; st.selectedTokenId = null; commit(); render();
       });
@@ -546,6 +550,7 @@ const DM = (() => {
             <div class="tiny muted">${z.w}×${z.h} cases à (${z.x};${z.y}) — ${z.monsters.map(mv => { const mo = PRESET_MONSTERS.concat(session.bestiary || []).find(x => x.id === mv.id); return (mo ? mo.name : mv.id) + " ×" + (mv.n || 1); }).join(", ")}</div>
           </div>
           ${z.fired ? '<button class="small" data-rearm="1">Réarmer</button>' : ""}
+          <button class="small" data-zdup="1" title="Dupliquer la zone (décalée d'une case)">⍉</button>
           <button class="small danger" data-zdel="1">✕</button>
         </div>`).join("")}
     `, (modal) => {
@@ -555,6 +560,16 @@ const DM = (() => {
         m.zones.splice(idx, 1);
         commit(); redraw();
         row.remove();
+      }));
+      modal.querySelectorAll("[data-zdup]").forEach(b => b.addEventListener("click", () => {
+        const row = b.closest(".list-item");
+        const idx = [...modal.querySelectorAll(".list-item")].indexOf(row);
+        const z = m.zones[idx];
+        const nx = Math.min(m.cols - 1, z.x + 1), ny = Math.min(m.rows - 1, z.y + 1);
+        m.zones.push({ ...JSON.parse(JSON.stringify(z)), id: Store.uid("zn"), x: nx, y: ny, fired: false });
+        commit(); redraw();
+        modal.closest(".modal-backdrop").remove();
+        openZonesModal();
       }));
       modal.querySelectorAll("[data-rearm]").forEach(b => b.addEventListener("click", () => {
         const row = b.closest(".list-item");
@@ -804,9 +819,34 @@ const DM = (() => {
     MapView.renderTokens(els.tokensLayer, m, session.tokens, {
       selectedId: st.selectedTokenId, respectFog: false, hideInvisible: false,
       showMonsterHp: session.showMonsterHp,
+      turnTokenId: turnTokenId(),
     });
     MapView.renderPings(els.pingsLayer, session, m);
     bindTokenEvents();
+  }
+  function turnTokenId() {
+    if (!session.combat || !session.combat.active) return null;
+    const c = session.combatants[session.combat.turnIndex];
+    if (!c) return null;
+    if (c.sourceTokenId) return c.sourceTokenId;
+    if (c.characterId) {
+      const t = session.tokens.find(x => x.characterId === c.characterId);
+      return t ? t.id : null;
+    }
+    return null;
+  }
+  function duplicateMap(mp) {
+    const clone = JSON.parse(JSON.stringify(mp));
+    clone.id = Store.uid("map");
+    clone.name = mp.name + " (copie)";
+    clone.zones = (clone.zones || []).map(z => ({ ...z, id: Store.uid("zn") }));
+    for (const t of session.tokens.filter(t => t.mapId === mp.id)) {
+      session.tokens.push({ ...JSON.parse(JSON.stringify(t)), id: Store.uid("tok"), mapId: clone.id });
+    }
+    session.maps.push(clone);
+    session.activeMapId = clone.id;
+    commit(); render();
+    toast("\u2349 Carte dupliqu\u00e9e : " + clone.name);
   }
   function redrawFog() {
     MapView.drawFogLayer(els.fogCanvas, map());
@@ -1399,7 +1439,9 @@ const DM = (() => {
           <div class="field"><label>Nom</label><input id="insp-name" value="${esc(tk.name)}"></div>
           <div class="field"><label>Icône</label>${iconPickerHTML("insp-icon", tk.icon)}</div>
         </div>
+        <div class="field"><label>Pseudonyme vu par les joueurs (facultatif — déguisement, mystère…)</label><input id="insp-alias" value="${esc(tk.alias || "")}" placeholder="Ex : Figure encapuchonnée"></div>
         <div class="row">
+          <button class="small" id="insp-dup" title="Dupliquer le jeton sur une case libre adjacente">⍉ Dupliquer</button>
           <button class="small danger" id="insp-delete">🗑️ Supprimer le jeton</button>
         </div>
         ${tk.monsterId ? `<div class="muted tiny">Créature liée au bestiaire — <a href="#" id="insp-view-monster">voir la fiche</a></div>` : ""}
@@ -1463,6 +1505,23 @@ const DM = (() => {
     const ldel = box.querySelector("#insp-loot-del");
     if (ldel) ldel.addEventListener("click", () => {
       tk.loot = null; commit(); redraw(); renderInspector();
+    });
+    box.querySelector("#insp-alias").addEventListener("change", e => {
+      tk.alias = e.target.value.trim() || null; commit(); redraw();
+      toast(e.target.value.trim() ? "🎭 Les joueurs verront « " + e.target.value.trim() + " »" : "Pseudonyme retiré");
+    });
+    box.querySelector("#insp-dup").addEventListener("click", () => {
+      const m = map();
+      const spots = [[tk.x + 1, tk.y], [tk.x - 1, tk.y], [tk.x, tk.y + 1], [tk.x, tk.y - 1], [tk.x + 1, tk.y + 1], [tk.x - 1, tk.y - 1]];
+      for (const [x, y] of spots) {
+        if (x < 0 || y < 0 || x >= m.cols || y >= m.rows) continue;
+        if (session.tokens.some(t => t.mapId === m.id && t.x === x && t.y === y)) continue;
+        session.tokens.push({ ...JSON.parse(JSON.stringify(tk)), id: Store.uid("tok"), x, y });
+        commit(); redraw(); renderInspector();
+        toast("⍉ Jeton dupliqué");
+        return;
+      }
+      toast("Aucune case libre autour", "error");
     });
     box.querySelector("#insp-name").addEventListener("change", e => {
       tk.name = e.target.value; commit(); redraw();
@@ -1815,6 +1874,8 @@ const DM = (() => {
     { id: "music-tension", name: "Tension — traquenard", url: "assets/audio/music-tension.wav" },
     { id: "music-victoire", name: "Victoire — fanfare", url: "assets/audio/music-victoire.wav" },
     { id: "music-repos", name: "Repos — feu de camp", url: "assets/audio/music-repos.wav" },
+    { id: "music-exploration", name: "Exploration — voix des terres", url: "assets/audio/music-exploration.wav" },
+    { id: "music-boss", name: "Boss — le dernier souffle", url: "assets/audio/music-boss.wav" },
   ];
 
   function renderMusicTab(content) {
@@ -2314,6 +2375,16 @@ const DM = (() => {
         <div class="panel">
           <div class="panel-title"><h3>Ajouter des combatants</h3></div>
           <div class="stack">
+            <div class="row" style="flex-wrap:wrap;gap:.4rem;border-bottom:1px solid var(--border);padding-bottom:.7rem">
+              <span class="muted tiny">💾 Modèles de rencontre :</span>
+              <select id="cb-enc-select" style="width:auto">
+                <option value="">— Choisir —</option>
+                ${(session.encounters || []).map(e => `<option value="${e.id}">${esc(e.name)} (${e.combatants.length})</option>`).join("")}
+              </select>
+              <button class="small" id="cb-enc-save" title="Sauvegarder les combattants actuels comme modèle réutilisable">💾 Sauver</button>
+              <button class="small" id="cb-enc-load" title="Ajouter les combattants du modèle choisi">▶ Charger</button>
+              <button class="small danger" id="cb-enc-del" title="Supprimer le modèle">🗑️</button>
+            </div>
             <div class="grid-2">
               <div class="field"><label>Nom</label><input id="cb-name" placeholder="Ex : Garde"></div>
               <div class="field"><label>PV max</label><input id="cb-hp" type="number" value="10" min="1"></div>
@@ -2410,12 +2481,63 @@ const DM = (() => {
       commit(); renderCombatTab(content);
       toast("Initiatives lancées !");
     });
+    content.querySelector("#cb-enc-save").addEventListener("click", () => {
+      if (!session.combatants.length) { toast("Aucun combattant \u00e0 sauver", "error"); return; }
+      openModal("Sauver le mod\u00e8le de rencontre", `<div class="field"><label>Nom</label><input id="enc-name" value="Rencontre ${((session.encounters || []).length || 0) + 1}"></div>`, modal => {
+        const ok = document.createElement("button");
+        ok.className = "primary"; ok.textContent = "Sauver";
+        ok.addEventListener("click", () => {
+          const name = modal.querySelector("#enc-name").value.trim() || "Rencontre";
+          session.encounters = session.encounters || [];
+          session.encounters.push({
+            id: Store.uid("enc"), name,
+            combatants: session.combatants.map(c => ({
+              name: c.name, monsterId: c.monsterId || null, characterId: c.characterId || null,
+              sourceTokenId: null, initiative: c.initiative, hp: c.maxHp, maxHp: c.maxHp,
+              ac: c.ac, icon: c.icon, conditions: [], dexMod: c.dexMod || 0,
+            })),
+          });
+          commit(); modal.closest(".modal-backdrop").remove(); renderCombatTab(content);
+          toast("\U0001f4be Mod\u00e8le sauvegard\u00e9 : " + name);
+        });
+        modal.querySelector(".modal-actions").prepend(ok);
+      });
+    });
+    content.querySelector("#cb-enc-load").addEventListener("click", () => {
+      const id = content.querySelector("#cb-enc-select").value;
+      const enc = (session.encounters || []).find(e => e.id === id);
+      if (!enc) { toast("Choisissez un mod\u00e8le dans la liste", "error"); return; }
+      enc.combatants.forEach(c => {
+        session.combatants.push({
+          id: Store.uid("cbt"), name: c.name, monsterId: c.monsterId, characterId: c.characterId,
+          sourceTokenId: null, initiative: c.initiative, hp: c.hp, maxHp: c.maxHp, ac: c.ac,
+          icon: c.icon, conditions: [], dexMod: c.dexMod || 0, moveUsed: 0, dashed: false,
+        });
+      });
+      commit(); renderCombatTab(content);
+      toast("\u25b6 Mod\u00e8le charg\u00e9 : " + enc.combatants.length + " combattant(s)");
+    });
+    content.querySelector("#cb-enc-del").addEventListener("click", () => {
+      const id = content.querySelector("#cb-enc-select").value;
+      session.encounters = (session.encounters || []).filter(e => e.id !== id);
+      commit(); renderCombatTab(content);
+      toast("Mod\u00e8le supprim\u00e9");
+    });
+
     content.querySelector("#cb-start").addEventListener("click", () => {
       if (cb.active) { cb.active = false; cb.round = 0; cb.turnIndex = 0; }
       else {
         cb.active = true; cb.round = 1; cb.turnIndex = 0;
         session.combatants.forEach(c => { c.moveUsed = 0; c.dashed = false; });
         chron("⚔️", "Le combat commence !");
+        if (session.musicChain && window.Sound && typeof Audio !== "undefined") {
+          const combatTrack = BUILTIN_MUSIC.find(b => b.id === "music-combat");
+          if (combatTrack && !(session.music && session.music.playing)) {
+            session.music = { id: combatTrack.id, name: combatTrack.name, url: combatTrack.url, playing: true, startedAt: Date.now() };
+            playDmAudio(combatTrack.url);
+            chron("🎵", "Musique de combat lanc\u00e9e");
+          }
+        }
       }
       commit(); renderCombatTab(content);
     });
@@ -2423,7 +2545,13 @@ const DM = (() => {
       if (!session.combatants.length) return;
       if (!cb.active) { toast("Commencez d'abord le combat"); return; }
       cb.turnIndex++;
-      if (cb.turnIndex >= session.combatants.length) { cb.turnIndex = 0; cb.round++; chron("⏱️", `Round ${cb.round} !`); }
+      if (cb.turnIndex >= session.combatants.length) {
+        cb.turnIndex = 0; cb.round++;
+        chron("⏱️", `Round ${cb.round} !`);
+        session.characters.forEach(pc => {
+          pc.effects = (pc.effects || []).map(e => ({ ...e, rounds: e.rounds - 1 })).filter(e => e.rounds > 0);
+        });
+      }
       const nxt = session.combatants[cb.turnIndex];
       if (nxt) { nxt.moveUsed = 0; nxt.dashed = false; }
       commit(); renderCombatTab(content);
@@ -2431,6 +2559,10 @@ const DM = (() => {
     content.querySelector("#cb-clear").addEventListener("click", () => {
       session.combatants = [];
       cb.active = false; cb.round = 0; cb.turnIndex = 0;
+      if (session.musicChain && window.Sound && typeof Audio !== "undefined") {
+        const rest = BUILTIN_MUSIC.find(b => b.id === "music-repos");
+        if (rest) { session.music = { id: rest.id, name: rest.name, url: rest.url, playing: true, startedAt: Date.now() }; playDmAudio(rest.url); }
+      }
       commit(); renderCombatTab(content);
     });
 
@@ -2495,7 +2627,7 @@ const DM = (() => {
         <div class="init-badge">${c.initiative == null ? "—" : c.initiative}</div>
         ${listIconHTML(c, "👤")}
         <div class="grow">
-          <div class="row-between"><strong>${esc(c.name)}</strong><span class="tiny muted">CA ${c.ac}</span></div>
+          <div class="row-between"><strong>${esc(c.name)}</strong><label class="tiny muted">CA <input type="number" data-ac-input value="${c.ac}" min="0" max="30" style="width:52px" title="Classe d'armure (modifiable en direct)"></label></div>
           <div class="hpbar ${c.hp <= c.maxHp * .3 ? "low" : c.hp <= c.maxHp * .6 ? "mid" : ""}"><div style="width:${hpPercent(c.hp, c.maxHp)}%"></div></div>
           <div class="tiny muted">${c.hp}/${c.maxHp} PV ${c.conditions.length ? "· " + c.conditions.map(x => `<span class="cond-chip">${esc(x)}</span>`).join(" ") : ""}${isActive && c.characterId ? moveBadge(c) : ""}</div>
           ${macros}
@@ -2524,6 +2656,11 @@ const DM = (() => {
         if (m2) macroAttack(c, m2, m2.attacks[+b.dataset.macro]);
       }));
       row.querySelectorAll("[data-dmg]").forEach(b => b.addEventListener("click", () => applyHp(+b.dataset.dmg)));
+      row.querySelector("[data-ac-input]").addEventListener("change", e => {
+        c.ac = Math.max(0, Math.min(40, +e.target.value || 0));
+        if (c.sourceTokenId) { const tk = session.tokens.find(t => t.id === c.sourceTokenId); if (tk) tk.ac = c.ac; }
+        commit();
+      });
       row.querySelector("[data-hp-input]").addEventListener("change", e => {
         const v = +e.target.value;
         if (v) applyHp(-v);
@@ -2574,6 +2711,9 @@ const DM = (() => {
           <h3>👥 Personnages de la campagne</h3>
           <div class="row">
             <button class="small" id="btn-import-pc" title="Importe un JSON exporté de D&D Beyond, AideDND…">⬆️ Importer JSON</button>
+            <button class="small" id="btn-export-all" title="Télécharge toutes les campagnes et comptes (.json)">💾 Tout exporter</button>
+            <button class="small" id="btn-restore-all" title="Restaure une sauvegarde .json (remplace tout)">♻️ Restaurer</button>
+            <input type="file" id="restore-file" accept=".json" hidden>
             <button class="small primary" id="btn-add-pc">+ Créer un personnage</button>
           </div>
         </div>
@@ -2587,7 +2727,45 @@ const DM = (() => {
         </div>
         <div id="npc-list"></div>
       </div>
+      <div class="panel mt">
+        <div class="panel-title"><h3>🗒️ Notes du groupe</h3></div>
+        <div class="muted tiny" style="margin-bottom:.5rem">Écrites par les joueurs depuis l'onglet Table — journal partagé de la campagne.</div>
+        <div id="party-notes"></div>
+      </div>
     `;
+    const pnEl = content.querySelector("#party-notes");
+    const pnotes = (session.partyNotes || []).slice();
+    pnEl.innerHTML = pnotes.length ? "" : `<div class="empty">Aucune note du groupe pour l'instant.</div>`;
+    pnotes.forEach(n => {
+      const d = document.createElement("div");
+      d.className = "list-item";
+      d.innerHTML = `<div class="grow"><strong>${esc(n.who || "?")}</strong><div style="white-space:pre-wrap">${esc(n.text || "")}</div></div><span class="tiny muted">${new Date(n.t).toLocaleString("fr-FR")}</span>`;
+      pnEl.appendChild(d);
+    });
+    content.querySelector("#btn-export-all").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(Store.exportAll(), null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "griffes-sortileges-sauvegarde.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      toast("💾 Sauvegarde complète téléchargée");
+    });
+    const restoreInput = content.querySelector("#restore-file");
+    content.querySelector("#btn-restore-all").addEventListener("click", () => restoreInput.click());
+    restoreInput.addEventListener("change", () => {
+      const f = restoreInput.files[0];
+      if (!f) return;
+      if (!confirm("Remplacer TOUTES les campagnes par cette sauvegarde ?")) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          if (Store.importAll(JSON.parse(r.result))) { toast("♻️ Sauvegarde restaur\u00e9e".replace("\\u00e9", "\u00e9")); renderPlayersTab(content); }
+          else toast("Fichier invalide", "error");
+        } catch (e) { toast("Fichier invalide", "error"); }
+      };
+      r.readAsText(f);
+    });
     const list = content.querySelector("#pc-list");
     list.innerHTML = session.characters.length ? "" : `<div class="empty">Aucun personnage pour l'instant.</div>`;
     session.characters.forEach(pc => {
