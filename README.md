@@ -118,7 +118,7 @@ python3 -m http.server 0
 
 ## Données
 
-- **Avec le serveur Node / Docker** : campagnes dans une base **SQLite** (`data/dnd.sqlite`, ou JSON de secours) et fichiers téléversés (images, musiques) sur le **disque** dans `data/uploads/` — tout tient dans le dossier `data/`, facile à sauvegarder.
+- **Avec le serveur Node / Docker** : campagnes dans une base **SQLite** (`data/sessions.db`, ou JSON de secours) et fichiers téléversés (images, musiques) sur le **disque** dans `data/uploads/` — tout tient dans le dossier `data/`, facile à sauvegarder.
 - **Sans serveur** : sauvegarde automatique dans le `localStorage` du navigateur (par campagne) ; les images personnalisées sont stockées en dataURL (limitées à ~1,5 Mo).
 - **Export / import JSON** d'une campagne pour partager ou sauvegarder
 - Aucune donnée ne quitte votre machine (le serveur ne parle qu'à votre réseau local).
@@ -144,6 +144,21 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 | 11 | **Statistiques de table** : dés lancés, critiques et échecs par personne | Onglet MJ 🎲 Dés & Notes → panneau 📊 Stats |
 | 12 | **Performances longues sessions** : rafraîchissement incrémental des terrains, mise à jour ciblée du DOM des jetons, déplacement au `requestAnimationFrame` | Automatique (aucun réglage) |
 | 13 | **Installation Docker / CasaOS** en un `docker compose up -d --build` | Voir « Installer avec CasaOS / Docker » ci-dessus |
+
+## Nouveautés v8.0 — son & direction artistique
+
+| # | Amélioration | Détail |
+|---|---|---|
+| 1 | **Ambiances sonores réelles** (fichiers WAV de ~50 s en boucle, seamless) : feu de torche qui crépite (donjon), gouttes d'eau en écho (caverne), brise et oiseaux (plaine), vent de sable (désert), blizzard (neige), pluie (météo pluie), pluie + tonnerre (météo orage) | La couche météo se superpose automatiquement au thème de la carte ; fallback sur le drone synthétisé si le fichier ne charge pas |
+| 2 | **Volume d'ambiance réglable** | Curseur dans la barre du haut (mémorisé) |
+| 3 | **Portraits de monstres HD 512×512** (15 créatures, style emblème médiéval) | Bestiaire, fiches et jetons photo |
+| 4 | **Textures de sol 512×512** plus fines (dalles/cracks, herbes/fleurs, rochers/cristaux, dunes/stries, neige/sparkles) | Les 5 thèmes de carte |
+| 5 | **Nouvelle bannière d'accueil** (table du MJ, bougies, parchemin, dés) | Page d'accueil |
+| 6 | **Direction artistique « Grand Grimoire »** : typographie small-caps, titres dorés en dégradé, panneaux à liseré intérieur, boutons or en relief, onglets segmentés, modales ornées, bulles de chat, frise de chronique, journal de dés stylé, scrollbars et toasts à thème | Partout |
+
+## Poids de l'application
+
+L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 Mo, ambiances ~11 Mo, icônes/textures/bannière ~1 Mo). Vos données personnelles (images et musiques téléversées) vont dans `data/uploads/` en dehors de l'application : avec **2 à 3 Go** alloués, vous pouvez stocker **des centaines d'heures de musique et des milliers d'images** — c'est largement suffisant, même pour des années de sessions.
 
 ## Nouveautés v6.0 — les 13 fonctionnalités
 
@@ -179,7 +194,7 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 
 ## Vérifier sa version
 
-Un badge de version (**v7.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v8.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

@@ -1,10 +1,12 @@
-/* Sons synthétisés (Web Audio API) — zéro fichier audio, zéro dépendance. */
+/* Sons : effets synthétisés (Web Audio) + ambiances en fichiers WAV assets/audio/ (v8.0).
+   Fallback automatique sur drone synthétisé si un fichier ne se charge pas. */
 window.Sound = (function () {
   let ctx = null;
   let muted = false;
   try { muted = localStorage.getItem("gs-sound-muted") === "1"; } catch (e) { muted = false; }
 
-  let amb = null; // { osc1, osc2, gain, lfo, filter, theme }
+  let amb = null;   // { audio, gain, theme, raf, fallback:{osc1,osc2,gain,lfo} }
+  let wet = null;   // couche météo { audio, gain, key }
 
   function ac() {
     if (muted) return null;
@@ -65,7 +67,8 @@ window.Sound = (function () {
     toggleMute() {
       muted = !muted;
       try { localStorage.setItem("gs-sound-muted", muted ? "1" : "0"); } catch (e) {}
-      if (muted) S.stopAmbience();
+      if (muted) { S.stopAmbience(); }
+      else if (S.__lastTheme) { S.setAmbience(S.__lastTheme, S.__lastWeather); }
       return muted;
     },
 
@@ -104,7 +107,19 @@ window.Sound = (function () {
       tone(1318.5, 0.18, { type: "triangle", vol: 0.08, delay: 0.08 });
     },
 
-    /* Drone d'ambiance par thème de carte */
+    /* ===== v8.0 — Ambiances réelles (fichiers WAV en boucle + fondu) ===== */
+    AMBIENCE_FILES: {
+      donjon:  "assets/audio/amb-donjon.wav",
+      caverne: "assets/audio/amb-caverne.wav",
+      plaine:  "assets/audio/amb-plaine.wav",
+      desert:  "assets/audio/amb-desert.wav",
+      neige:   "assets/audio/amb-neige.wav",
+    },
+    WEATHER_FILES: {
+      pluie: "assets/audio/amb-pluie.wav",
+      orage: "assets/audio/amb-orage.wav",
+    },
+    /* Drone de secours (identique à v6, si fichier indisponible) */
     AMBIENCES: {
       donjon:   { base: 55,  detune: 3.5, cutoff: 220, vol: 0.035 },
       caverne:  { base: 49,  detune: 4,   cutoff: 180, vol: 0.04  },
@@ -113,12 +128,92 @@ window.Sound = (function () {
       neige:    { base: 58.3, detune: 2.2, cutoff: 260, vol: 0.03 }
     },
 
-    setAmbience(theme) {
+    getAmbienceVolume() {
+      try { const v = parseFloat(localStorage.getItem("gs-amb-vol")); return isNaN(v) ? 0.85 : Math.min(1, Math.max(0, v)); }
+      catch (e) { return 0.85; }
+    },
+
+    setAmbienceVolume(v) {
+      v = Math.min(1, Math.max(0, +v || 0));
+      try { localStorage.setItem("gs-amb-vol", String(v)); } catch (e) {}
+      if (amb && amb.audio) { try { amb.audio.volume = v; } catch (e) {} }
+      if (wet && wet.audio) { try { wet.audio.volume = v * 0.6; } catch (e) {} }
+      return v;
+    },
+
+    /*Démarre une lecture média en fondu. Retourne l'objet ou null si le fichier ne se charge pas.*/
+    startLoop(src, targetVol) {
+      if (muted || typeof Audio === "undefined") return null;
+      let a;
+      try { a = new Audio(src); } catch (e) { return null; }
+      let settled = false;
+      const loop = { audio: a, gain: null, raf: null, ok: settled };
+      a.loop = true;
+      a.volume = 0.0001;
+      a.addEventListener("error", () => { loop.ok = false; });
+      a.addEventListener("canplay", () => { loop.ok = true; });
+      try {
+        const p = a.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => { loop.ok = false; });
+        }
+      } catch (e) { return null; }
+      /* fondu d'entrée sur ~2,5 s ; abandonné si erreur de chargement */
+      const t0 = Date.now();
+      const tick = () => {
+        if (loop.stopped) return;
+        const dt = (Date.now() - t0) / 2500;
+        if (dt >= 1 || loop.ok === false) {
+          if (loop.ok !== false) { try { a.volume = targetVol; } catch (e) {} }
+          return;
+        }
+        try { a.volume = Math.max(0.0001, targetVol * dt); } catch (e) {}
+        loop.raf = setTimeout(tick, 100);
+      };
+      loop.raf = setTimeout(tick, 100);
+      return loop;
+    },
+
+    stopLoop(loop, fadeMs) {
+      if (!loop) return;
+      loop.stopped = true;
+      if (loop.raf) { try { clearTimeout(loop.raf); } catch (e) {} }
+      const a = loop.audio;
+      if (!a) return;
+      try {
+        const v0 = a.volume, t0 = Date.now();
+        const fade = () => {
+          const dt = (Date.now() - t0) / fadeMs;
+          if (dt >= 1) { try { a.pause(); } catch (e) {} return; }
+          try { a.volume = Math.max(0.0001, v0 * (1 - dt)); } catch (e) {}
+          setTimeout(fade, 80);
+        };
+        fade();
+      } catch (e) { try { a.pause(); } catch (e2) {} }
+    },
+
+    setAmbience(theme, weather) {
+      S.__lastTheme = theme;
+      S.__lastWeather = weather;
       S.stopAmbience();
+      const vol = S.getAmbienceVolume();
+      const file = S.AMBIENCE_FILES[theme];
+      if (file) {
+        amb = S.startLoop(file, vol);
+        if (amb) amb.theme = theme;
+      }
+      /* Couche météo par-dessus le thème (évitée si doublon neige) */
+      if (weather && S.WEATHER_FILES[weather] && S.WEATHER_FILES[weather] !== file) {
+        wet = S.startLoop(S.WEATHER_FILES[weather], vol * 0.6);
+        if (wet) wet.key = weather;
+      }
+      if (!amb) S.startSynth(theme);
+    },
+
+    startSynth(theme) {
       const c = ac();
-      if (!c) return;
       const cfg = S.AMBIENCES[theme];
-      if (!cfg) return;
+      if (!c || !cfg) return;
       try {
         const g = c.createGain();
         g.gain.setValueAtTime(0.0001, c.currentTime);
@@ -141,25 +236,27 @@ window.Sound = (function () {
         lfoG.connect(o2.frequency);
         o1.connect(f); o2.connect(f); f.connect(g); g.connect(c.destination);
         o1.start(); o2.start(); lfo.start();
-        amb = { osc1: o1, osc2: o2, gain: g, lfo: lfo, theme: theme };
-      } catch (e) { amb = null; }
+        amb = amb || { fallback: { osc1: o1, osc2: o2, gain: g, lfo: lfo } };
+      } catch (e) {}
     },
 
     stopAmbience() {
-      if (!amb) return;
-      try {
-        if (ctx && amb.gain) {
-          amb.gain.gain.cancelScheduledValues(ctx.currentTime);
-          amb.gain.gain.setValueAtTime(amb.gain.gain.value || 0.0001, ctx.currentTime);
-          amb.gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
-        }
-        const a = amb;
-        setTimeout(() => {
-          try { a.osc1.stop(); } catch (e) {}
-          try { a.osc2.stop(); } catch (e) {}
-          try { a.lfo.stop(); } catch (e) {}
-        }, 700);
-      } catch (e) {}
+      S.stopLoop(amb, 600);
+      S.stopLoop(wet, 500);
+      wet = null;
+      if (amb && amb.fallback && ctx) {
+        try {
+          const fb = amb.fallback;
+          fb.gain.gain.cancelScheduledValues(ctx.currentTime);
+          fb.gain.gain.setValueAtTime(fb.gain.gain.value || 0.0001, ctx.currentTime);
+          fb.gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+          setTimeout(() => {
+            try { fb.osc1.stop(); } catch (e) {}
+            try { fb.osc2.stop(); } catch (e) {}
+            try { fb.lfo.stop(); } catch (e) {}
+          }, 700);
+        } catch (e) {}
+      }
       amb = null;
     }
   };

@@ -11,6 +11,11 @@
   if (helpBtn) helpBtn.addEventListener("click", openHelp);
 
   const muteBtn = document.getElementById("btn-mute");
+  const ambVol = document.getElementById("amb-vol");
+  if (ambVol && window.Sound) {
+    ambVol.value = Math.round(Sound.getAmbienceVolume() * 100);
+    ambVol.addEventListener("input", () => { try { Sound.setAmbienceVolume(ambVol.value / 100); } catch (e) {} });
+  }
   if (muteBtn) {
     const updateMute = () => { muteBtn.textContent = (window.Sound && Sound.isMuted()) ? "🔇" : "🔊"; };
     updateMute();
@@ -130,7 +135,7 @@
         <div id="backups-list"></div>
       </div>
       <div class="app-footer">
-        🐉 Griffes &amp; Sortilèges — v7.0 · Icônes de jeu par
+        🐉 Griffes &amp; Sortilèges — v8.0 · Icônes de jeu par
         <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0) ·
         Illustrations générées par IA · Règles inspirées du SRD 5.1 (CC BY 4.0) ·
         <span id="sync-indicator" title="Lancez « node server.js » pour synchroniser plusieurs appareils en temps réel">📱 Multi-appareils : inactif</span>

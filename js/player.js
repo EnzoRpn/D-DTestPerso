@@ -611,7 +611,7 @@ const Player = (() => {
     });
     MapView.renderPings(pingsLayer, session, m);
     MapView.renderWeather(content.querySelector("#pl-weather-layer"), m);
-    if (window.Sound) Sound.setAmbience(m.theme);
+    if (window.Sound) Sound.setAmbience(m.theme, m.weather);
     content.querySelector("#pl-recenter").addEventListener("click", () => {
       content.querySelector("#pl-map-wrap").scrollIntoView({ block: "center" });
     });

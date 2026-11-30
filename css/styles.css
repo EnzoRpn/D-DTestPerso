@@ -679,3 +679,272 @@ kbd {
   width: 44px; height: 44px; object-fit: cover; flex: none;
   border-radius: 8px; border: 1px solid rgba(255,255,255,.15);
 }
+
+/* ================= v8.0 — Direction artistique « Grand Grimoire » ================= */
+:root {
+  --gold-bright: #f6d678;
+  --gold-deep: #9a7420;
+  --ink: #0d0a08;
+  --glass: rgba(30, 23, 17, .82);
+  --font-display: Georgia, "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
+}
+
+html { scrollbar-color: #54432f #17110c; }
+::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar-track { background: #17110c; }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #6a553a, #46361f);
+  border-radius: 6px; border: 2px solid #17110c;
+}
+::-webkit-scrollbar-thumb:hover { background: #7d6544; }
+::selection { background: rgba(217, 164, 65, .35); color: #fff; }
+
+body {
+  background:
+    radial-gradient(ellipse at 15% -5%, rgba(217,164,65,.10), transparent 50%),
+    radial-gradient(ellipse at 85% 105%, rgba(125,91,166,.08), transparent 50%),
+    radial-gradient(ellipse at 50% 45%, transparent 60%, rgba(0,0,0,.5) 100%),
+    repeating-linear-gradient(115deg, rgba(255,255,255,.012) 0 2px, transparent 2px 6px),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* --- Typographie d'affichage --- */
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: .4px; }
+h1 { text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+.brand-text, .hero-title {
+  background: linear-gradient(180deg, #f8e3a8 0%, #e9bd5e 45%, #b98a2e 80%, #f2d488 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: var(--gold-2);
+}
+.brand-text { font-variant: small-caps; letter-spacing: 1.5px; font-weight: 700; }
+.panel-title h2, .panel-title h3 {
+  font-variant: small-caps; letter-spacing: 1px; font-weight: 600;
+  padding-left: .55rem; border-left: 3px solid var(--gold);
+  line-height: 1.2;
+}
+
+/* --- Panneaux précieux --- */
+.panel {
+  position: relative;
+  background: linear-gradient(175deg, #261e16 0%, #201913 60%, #1b1510 100%);
+  border: 1px solid #4a3a26;
+  box-shadow:
+    var(--shadow),
+    inset 0 1px 0 rgba(246, 214, 120, .08),
+    inset 0 0 0 1px rgba(0,0,0,.25);
+}
+.panel::before {
+  content: "";
+  position: absolute; inset: 3px;
+  border: 1px solid rgba(217,164,65,.12);
+  border-radius: calc(var(--radius) - 4px);
+  pointer-events: none;
+}
+
+/* --- Topbar verre & or --- */
+.topbar {
+  background: linear-gradient(180deg, rgba(38,29,20,.97), rgba(22,16,11,.97));
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #6a5334;
+  box-shadow: 0 1px 0 rgba(246,214,120,.15), 0 6px 24px rgba(0,0,0,.5);
+}
+.version-badge {
+  background: linear-gradient(180deg, #f2c14e, #b98a2e);
+  color: #241703; border-radius: 999px; padding: .18rem .6rem;
+  font-weight: 700; font-size: .78rem; letter-spacing: .5px;
+  box-shadow: 0 0 10px rgba(242,193,78,.35), inset 0 1px 0 rgba(255,255,255,.4);
+}
+
+/* --- Boutons premium --- */
+button, .btn { transition: filter .15s, transform .1s, box-shadow .15s, background .15s; }
+button.primary {
+  background: linear-gradient(180deg, #f2c14e 0%, #dca73e 55%, #b98a2e 100%);
+  border-color: #8a6520;
+  box-shadow: 0 2px 8px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,240,200,.7);
+  text-shadow: 0 1px 0 rgba(255,255,255,.25);
+}
+button.primary:hover {
+  filter: brightness(1.12);
+  box-shadow: 0 4px 14px rgba(242,193,78,.3), inset 0 1px 0 rgba(255,240,200,.7);
+}
+button.danger {
+  background: linear-gradient(180deg, #d9534a, #a03028);
+  border-color: #7c2620;
+  box-shadow: inset 0 1px 0 rgba(255,180,170,.35);
+}
+button.ghost:hover { background: rgba(217,164,65,.08); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--gold-2);
+  outline-offset: 2px;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(217,164,65,.18);
+  background: #241c15;
+}
+
+/* --- Onglets segmentés --- */
+.sheet-tabs {
+  display: inline-flex; gap: 2px;
+  background: #17110c; border: 1px solid var(--border-2);
+  border-radius: 10px; padding: 3px; margin-bottom: .9rem;
+}
+.sheet-tabs button {
+  border: none; background: transparent; color: var(--text-dim);
+  border-radius: 8px; padding: .38rem .85rem; font-size: .88rem;
+}
+.sheet-tabs button:hover { color: var(--text); background: rgba(217,164,65,.09); }
+.sheet-tabs button.active {
+  color: #241703; font-weight: 700;
+  background: linear-gradient(180deg, #f2c14e, #c9962f);
+  box-shadow: 0 1px 6px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,240,200,.6);
+}
+
+/* --- Modales grimoire --- */
+.modal-backdrop { background: rgba(8,5,3,.72); backdrop-filter: blur(6px); }
+.modal {
+  background: linear-gradient(170deg, #2a2117, #1d1610 70%, #171009);
+  border: 1px solid #6a5334; border-radius: 14px;
+  box-shadow: 0 18px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(246,214,120,.12);
+  overflow: hidden;
+}
+.modal h2 {
+  padding: .8rem 1.1rem; margin: 0;
+  background: linear-gradient(180deg, rgba(217,164,65,.14), transparent);
+  border-bottom: 1px solid rgba(217,164,65,.25);
+  font-variant: small-caps; letter-spacing: 1px;
+}
+.modal-body { padding: 1rem 1.1rem; }
+.modal-actions {
+  padding: .7rem 1.1rem; border-top: 1px solid rgba(217,164,65,.18);
+  background: rgba(0,0,0,.25);
+}
+
+/* --- Jetons --- */
+.token { transition: box-shadow .15s, filter .15s; }
+.token:hover { filter: brightness(1.15) drop-shadow(0 0 6px rgba(242,193,78,.5)); }
+.token.selected {
+  box-shadow: 0 0 0 3px rgba(242,193,78,.9), 0 0 18px rgba(242,193,78,.6);
+}
+.token.dead { filter: grayscale(1) brightness(.6); }
+
+/* --- Chat --- */
+.chat-log {
+  background: #17110c;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: inset 0 2px 12px rgba(0,0,0,.5);
+}
+.chat-msg {
+  border-radius: 10px; padding: .45rem .7rem; margin: .3rem .5rem;
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.05);
+}
+.chat-msg .chat-who { font-weight: 700; font-size: .72rem; text-transform: uppercase; letter-spacing: .8px; color: var(--text-dim); }
+.chat-msg.mj { background: rgba(217,164,65,.10); border-color: rgba(217,164,65,.28); }
+.chat-msg.mj .chat-who { color: var(--gold-2); }
+.chat-msg.me { background: rgba(79,138,74,.12); border-color: rgba(79,138,74,.3); margin-left: 2.2rem; }
+.chat-msg.me .chat-who { color: #8fc98a; }
+
+/* --- Chronique : frise --- */
+.chronicle-entry {
+  position: relative;
+  background: rgba(255,255,255,.03);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--gold);
+  border-radius: 8px;
+  padding: .5rem .8rem .5rem 2.6rem;
+}
+.chronicle-entry .chron-icon {
+  position: absolute; left: .55rem; top: 50%; transform: translateY(-50%);
+  font-size: 1.05rem;
+  width: 1.7rem; height: 1.7rem; line-height: 1.7rem; text-align: center;
+  background: radial-gradient(circle, rgba(217,164,65,.25), transparent 70%);
+  border-radius: 50%;
+}
+
+/* --- Journal de dés --- */
+.roll-log .roll-entry, .roll-entry {
+  background: rgba(255,255,255,.03);
+  border: 1px solid rgba(255,255,255,.05);
+  border-radius: 8px; padding: .3rem .6rem; margin-bottom: .3rem;
+}
+.roll-entry.crit { border-color: rgba(242,193,78,.55); background: rgba(242,193,78,.09); }
+.roll-entry.fail { border-color: rgba(217,83,74,.5); background: rgba(217,83,74,.08); }
+.roll-total { color: var(--gold-2); font-weight: 700; }
+
+/* --- Cartes de campagne (accueil) --- */
+.session-card {
+  transition: transform .18s, box-shadow .18s, border-color .18s;
+}
+.session-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--gold);
+  box-shadow: 0 10px 28px rgba(0,0,0,.55), 0 0 0 1px rgba(217,164,65,.35);
+}
+
+/* --- Toasts --- */
+.toast {
+  background: linear-gradient(180deg, rgba(44,34,24,.96), rgba(30,22,15,.96));
+  border: 1px solid var(--border-2);
+  border-left: 3px solid var(--gold);
+  box-shadow: 0 8px 24px rgba(0,0,0,.6);
+  backdrop-filter: blur(6px);
+}
+.toast.error { border-left-color: var(--red-2); }
+
+/* --- Barre de PV & jauges --- */
+.token-hp { box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
+.hp-bar > div, [class*="hp"] > div { transition: width .35s ease; }
+
+/* --- Bestiaire / portraits --- */
+.bestiary-thumb, .monster-hero {
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.55), inset 0 0 0 1px rgba(246,214,120,.15);
+}
+.monster-hero {
+  border: 1px solid #6a5334;
+  background: radial-gradient(circle at 50% 40%, #2c241c, #171009);
+}
+
+/* --- Météo / éclairage calques : rien de nouveau, mais transitions douces --- */
+#weather-layer, #light-canvas, #pl-light-canvas { transition: opacity .6s ease; }
+
+/* --- Chips d'états --- */
+.chip {
+  border: 1px solid var(--border-2);
+  background: linear-gradient(180deg, rgba(217,164,65,.12), rgba(217,164,65,.04));
+  border-radius: 999px; padding: .12rem .55rem; font-size: .78rem;
+}
+.chip-x:hover { color: var(--red-2); }
+
+/* --- Volume d'ambiance --- */
+#amb-vol {
+  width: 92px; height: 4px; padding: 0; appearance: none; -webkit-appearance: none;
+  background: linear-gradient(90deg, var(--gold), var(--gold-deep));
+  border-radius: 999px; cursor: pointer; border: none;
+}
+#amb-vol::-webkit-slider-thumb {
+  appearance: none; -webkit-appearance: none;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f8e3a8, #b98a2e);
+  box-shadow: 0 1px 4px rgba(0,0,0,.6);
+}
+
+/* --- Aide / kbd --- */
+kbd {
+  background: #241c15; border: 1px solid var(--border-2); border-bottom-width: 2px;
+  border-radius: 5px; padding: .05rem .4rem; font-family: inherit; font-size: .8rem;
+  color: var(--gold-2);
+}
+
+/* --- Animations d'entrée des panneaux --- */
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: panel-in .35s ease both; }
+  @keyframes panel-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  .modal { animation: modal-in .22s cubic-bezier(.2,.9,.3,1.2) both; }
+}
