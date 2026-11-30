@@ -11,6 +11,10 @@ const DM = (() => {
     selectedTokenId: null,
     pending: null,
     painting: false,
+    brush: 1,
+    undoStack: [],
+    rulerA: null,
+    escBound: false,
     bestiaryFilter: "",
     selectedMonsterId: null,
   };
@@ -129,7 +133,7 @@ const DM = (() => {
             <canvas id="fog-canvas" style="position:absolute;inset:0;pointer-events:none;opacity:.5;z-index:10"></canvas>
             <div id="pings-layer" style="position:absolute;inset:0;pointer-events:none;z-index:12"></div>
           </div>
-          <div class="muted tiny mt">Peignez le terrain au clic-glisser. Outil 🖐️ Select : déplacez les jetons. Outil 📍 Ping : signalez un point (visible par tous). Le brouillard apparaît en voile côté MJ et masque tout côté joueur.</div>
+          <div class="muted tiny mt">Peignez le terrain au clic-glisser (taille de pinceau réglable, <b>clic droit = effacer</b>, <b>Ctrl+Z</b> pour annuler). Outil 🖐️ Select : déplacez les jetons. Outil 📏 Mesure : distance entre deux points (cases, mètres, pieds). Outil 📍 Ping : signalez un point (visible par tous). Le brouillard apparaît en voile côté MJ et masque tout côté joueur.</div>
         </div>
         <div class="panel" id="inspector"></div>
       </div>
@@ -236,21 +240,67 @@ const DM = (() => {
   function renderToolbar() {
     const tb = container.querySelector("#toolbar");
     const tools = [
-      ["select", "🖐️ Select"], ["ping", "📍 Ping"], ["wall", "🧱 Mur"], ["floor", "⬜ Sol"], ["water", "🌊 Eau"],
+      ["select", "🖐️ Select"], ["ping", "📍 Ping"], ["ruler", "📏 Mesure"], ["wall", "🧱 Mur"], ["floor", "⬜ Sol"], ["water", "🌊 Eau"],
       ["difficult", "🌿 Difficile"], ["door", "🚪 Porte"], ["pit", "🕳️ Fosse"], ["lava", "🌋 Lave"],
       ["arbre", "🌳 Arbre"], ["rocher", "🪨 Rocher"], ["escaliers", "🪜 Escaliers"],
       ["erase", "🧹 Effacer"], ["fog", "🌫️ Brouillard"], ["unfog", "💡 Révéler"],
     ];
     tb.innerHTML = tools.map(([id, label]) =>
       `<button class="small tool-btn ${st.tool === id ? "active" : ""}" data-tool="${id}">${label}</button>`).join("") +
+      `<select id="brush-size" style="width:auto" title="Taille du pinceau (terrain, gomme, brouillard)">
+        <option value="1">Pinceau 1 case</option>
+        <option value="2">Pinceau 3×3</option>
+        <option value="3">Pinceau 5×5</option>
+      </select>` +
+      `<button class="small" id="btn-undo" title="Annuler la dernière retouche (Ctrl+Z)">↩️ Annuler</button>` +
       `<button class="small" id="btn-clear-fog" title="Supprimer tout le brouillard">👁️ Tout révéler</button>`;
+    const bs = tb.querySelector("#brush-size");
+    bs.value = String(st.brush);
+    bs.addEventListener("change", () => { st.brush = +bs.value || 1; });
     tb.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => {
       st.tool = b.dataset.tool;
       tb.querySelectorAll("[data-tool]").forEach(x => x.classList.toggle("active", x.dataset.tool === st.tool));
-      if (els.wrap) els.wrap.style.cursor = st.tool === "select" ? "default" : "crosshair";
+      cancelPending(false);
+      updateCursor();
     }));
+    container.querySelector("#btn-undo").addEventListener("click", undoPaint);
     container.querySelector("#btn-clear-fog").addEventListener("click", () => {
-      map().fog = {}; commit(); redrawFog();
+      pushUndo(); map().fog = {}; commit(); redrawFog();
+    });
+  }
+
+  function updateCursor() {
+    if (els.wrap) els.wrap.style.cursor = (st.tool !== "select" || st.pending) ? "crosshair" : "default";
+  }
+
+  function cancelPending(notify) {
+    if (st.pending && notify) toast("Placement annulé");
+    st.pending = null;
+    hideGhost();
+    updatePendingLabel();
+    updateCursor();
+  }
+
+  function bindEscape() {
+    if (st.escBound) return;
+    st.escBound = true;
+    document.addEventListener("keydown", ev => {
+      if (ev.key === "z" && (ev.ctrlKey || ev.metaKey) && container && container.querySelector("#toolbar")) {
+        ev.preventDefault();
+        undoPaint();
+        return;
+      }
+      if (ev.key !== "Escape") return;
+      let used = false;
+      if (st.pending) { cancelPending(true); used = true; }
+      if (st.tool !== "select") {
+        st.tool = "select";
+        const tb = container && container.querySelector("#toolbar");
+        if (tb) tb.querySelectorAll("[data-tool]").forEach(x => x.classList.toggle("active", x.dataset.tool === "select"));
+        updateCursor();
+        used = true;
+      }
+      if (used) ev.preventDefault();
     });
   }
 
@@ -313,13 +363,19 @@ const DM = (() => {
 
   function setPending(p) {
     st.pending = p;
+    hideGhost();
     updatePendingLabel();
-    toast(`Cliquez sur la carte pour placer ${p.name}`);
+    updateCursor();
+    toast(`${p.name} : cliquez sur la carte pour le poser (placement répétable, Échap pour quitter)`);
   }
 
   function updatePendingLabel() {
     const el = container.querySelector("#pending-label");
-    if (el) el.textContent = st.pending ? `→ placez « ${st.pending.name} » (clic sur la carte)` : "";
+    if (!el) return;
+    if (!st.pending) { el.innerHTML = ""; return; }
+    el.innerHTML = `→ <b>${esc(st.pending.name)}</b> : cliquez pour le poser (autant de fois que voulu) <button class="small danger" id="pending-cancel" title="Annuler le placement (Échap)">✕</button>`;
+    const c = el.querySelector("#pending-cancel");
+    if (c) c.addEventListener("click", ev => { ev.stopPropagation(); cancelPending(true); });
   }
 
   function openCustomTokenModal() {
@@ -385,12 +441,16 @@ const DM = (() => {
      soit l'élément réellement touché (canvas, couche de jetons, brouillard…). */
   function bindCanvasEvents() {
     const m = map();
-    els.wrap.style.cursor = st.tool === "select" ? "default" : "crosshair";
+    updateCursor();
+    bindEscape();
+
+    const inMap = cell => cell.x >= 0 && cell.y >= 0 && cell.x < m.cols && cell.y < m.rows;
 
     els.wrap.addEventListener("pointerdown", ev => {
+      if (ev.button === 2) return;
       const rect = els.canvas.getBoundingClientRect();
       const cell = MapView.pixelToCell(ev, rect);
-      if (cell.x < 0 || cell.y < 0 || cell.x >= m.cols || cell.y >= m.rows) return;
+      if (!inMap(cell)) return;
 
       if (st.pending) { placePending(cell); return; }
       if (st.tool === "ping") {
@@ -399,30 +459,173 @@ const DM = (() => {
         return;
       }
       if (st.tool === "select") return;
+      if (st.tool === "ruler") {
+        st.rulerA = cell;
+        showRuler(cell, cell);
+        try { els.wrap.setPointerCapture(ev.pointerId); } catch (e) {}
+        return;
+      }
       st.painting = true;
+      pushUndo();
       paintCell(cell);
       try { els.wrap.setPointerCapture(ev.pointerId); } catch (e) {}
     });
     els.wrap.addEventListener("pointermove", ev => {
-      if (!st.painting) return;
       const rect = els.canvas.getBoundingClientRect();
-      paintCell(MapView.pixelToCell(ev, rect));
+      const cell = MapView.pixelToCell(ev, rect);
+      if (st.pending) { if (inMap(cell)) showGhost(cell); return; }
+      if (st.tool === "ruler" && st.rulerA) { if (inMap(cell)) showRuler(st.rulerA, cell); return; }
+      if (!st.painting) return;
+      paintCell(cell);
     });
     els.wrap.addEventListener("pointerup", () => {
+      if (st.tool === "ruler" && st.rulerA) { st.rulerA = null; hideRuler(); }
       if (st.painting) { st.painting = false; commit(); }
     });
-    els.wrap.addEventListener("contextmenu", ev => ev.preventDefault());
+    els.wrap.addEventListener("pointerleave", () => { if (st.pending) hideGhost(); });
+    els.wrap.addEventListener("contextmenu", ev => {
+      ev.preventDefault();
+      if (st.pending || st.tool === "select" || st.tool === "ping" || st.tool === "ruler") return;
+      const rect = els.canvas.getBoundingClientRect();
+      const cell = MapView.pixelToCell(ev, rect);
+      if (!inMap(cell)) return;
+      pushUndo();
+      paintErase(cell);
+      commit();
+    });
+  }
+
+  function forEachBrushCell(cell, fn) {
+    const m = map();
+    const r = (st.brush || 1) - 1;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        const x = cell.x + dx, y = cell.y + dy;
+        if (x < 0 || y < 0 || x >= m.cols || y >= m.rows) continue;
+        fn(x, y);
+      }
+    }
   }
 
   function paintCell(cell) {
     const m = map();
-    const key = MapView.cellKey(cell.x, cell.y);
-    if (st.tool === "fog") m.fog[key] = true;
-    else if (st.tool === "unfog") delete m.fog[key];
-    else if (st.tool === "erase" || st.tool === "floor") delete m.terrain[key];
-    else if (TERRAIN_TYPES[st.tool]) m.terrain[key] = st.tool;
+    forEachBrushCell(cell, (x, y) => {
+      const key = MapView.cellKey(x, y);
+      if (st.tool === "fog") m.fog[key] = true;
+      else if (st.tool === "unfog") delete m.fog[key];
+      else if (st.tool === "erase" || st.tool === "floor") delete m.terrain[key];
+      else if (TERRAIN_TYPES[st.tool]) m.terrain[key] = st.tool;
+    });
     MapView.drawTerrain(els.canvas, m);
     redrawFog();
+  }
+
+  function paintErase(cell) {
+    const m = map();
+    forEachBrushCell(cell, (x, y) => { delete m.terrain[MapView.cellKey(x, y)]; });
+    MapView.drawTerrain(els.canvas, m);
+    redrawFog();
+  }
+
+  function pushUndo() {
+    const m = map();
+    st.undoStack.push({ mapId: m.id, terrain: { ...m.terrain }, fog: { ...m.fog } });
+    if (st.undoStack.length > 40) st.undoStack.shift();
+  }
+
+  function undoPaint() {
+    const snap = st.undoStack.pop();
+    if (!snap) { toast("Rien à annuler"); return; }
+    const m = session.maps.find(x => x.id === snap.mapId);
+    if (!m) return;
+    m.terrain = snap.terrain;
+    m.fog = snap.fog;
+    commit();
+    redraw();
+  }
+
+  function ghostEl() {
+    let g = els.wrap.querySelector("#pending-ghost");
+    if (!g) {
+      g = document.createElement("div");
+      g.id = "pending-ghost";
+      g.style.cssText = "position:absolute;display:none;pointer-events:none;z-index:11;border:2px dashed #ffd166;border-radius:8px;opacity:.85;align-items:center;justify-content:center;overflow:hidden";
+      els.wrap.appendChild(g);
+    }
+    return g;
+  }
+
+  function showGhost(cell) {
+    const p = st.pending;
+    if (!p || !els.wrap) return;
+    const g = ghostEl();
+    const size = Math.round(MapView.CELL * (p.size || 1));
+    g.style.display = "flex";
+    g.style.width = size + "px";
+    g.style.height = size + "px";
+    g.style.left = (cell.x * MapView.CELL) + "px";
+    g.style.top = (cell.y * MapView.CELL) + "px";
+    g.style.background = (p.color || "#888888") + "aa";
+    if (g.dataset.icon !== (p.icon || "")) {
+      g.innerHTML = tokenIconHTML(p);
+      g.dataset.icon = p.icon || "";
+    }
+  }
+
+  function hideGhost() {
+    if (!els.wrap) return;
+    const g = els.wrap.querySelector("#pending-ghost");
+    if (g) g.style.display = "none";
+  }
+
+  function showRuler(a, b) {
+    const r = rulerLineEl();
+    const cx = c => c.x * MapView.CELL + MapView.CELL / 2;
+    const cy = c => c.y * MapView.CELL + MapView.CELL / 2;
+    const dx = cx(b) - cx(a), dy = cy(b) - cy(a);
+    const len = Math.sqrt(dx * dx + dy * dy);
+    r.style.display = "block";
+    r.style.left = cx(a) + "px";
+    r.style.top = cy(a) + "px";
+    r.style.width = len + "px";
+    r.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+    const lbl = rulerLabelEl();
+    lbl.style.display = "block";
+    lbl.style.left = (cx(b) + 10) + "px";
+    lbl.style.top = (cy(b) - 24) + "px";
+    const cases = Math.round((len / MapView.CELL) * 10) / 10;
+    const metres = Math.round(cases * 1.5 * 10) / 10;
+    lbl.textContent = `${cases} case${cases > 1 ? "s" : ""} — ${metres} m (${Math.round(cases * 5)} ft)`;
+  }
+
+  function rulerLineEl() {
+    let r = els.wrap.querySelector("#ruler-line");
+    if (!r) {
+      r = document.createElement("div");
+      r.id = "ruler-line";
+      r.style.cssText = "position:absolute;display:none;pointer-events:none;z-index:11;background:rgba(255,209,102,.85);height:3px;border-radius:2px;transform-origin:0 50%;box-shadow:0 0 6px rgba(0,0,0,.6)";
+      els.wrap.appendChild(r);
+    }
+    return r;
+  }
+
+  function rulerLabelEl() {
+    let l = els.wrap.querySelector("#ruler-label");
+    if (!l) {
+      l = document.createElement("div");
+      l.id = "ruler-label";
+      l.style.cssText = "position:absolute;display:none;pointer-events:none;z-index:11;background:rgba(0,0,0,.85);color:#ffd166;font-size:.75rem;padding:2px 8px;border-radius:8px;white-space:nowrap";
+      els.wrap.appendChild(l);
+    }
+    return l;
+  }
+
+  function hideRuler() {
+    if (!els.wrap) return;
+    ["#ruler-line", "#ruler-label"].forEach(s => {
+      const e = els.wrap.querySelector(s);
+      if (e) e.style.display = "none";
+    });
   }
 
   function placePending(cell) {
@@ -437,11 +640,11 @@ const DM = (() => {
     };
     session.tokens.push(tok);
     st.selectedTokenId = tok.id;
-    st.pending = null;
     commit(); updatePendingLabel(); redraw(); renderInspector();
   }
 
   function startDrag(ev, el) {
+    if (st.pending) return;
     if (st.tool !== "select") return;
     ev.preventDefault();
     ev.stopPropagation();
