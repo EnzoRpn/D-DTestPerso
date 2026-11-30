@@ -156,6 +156,17 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 | 5 | **Nouvelle bannière d'accueil** (table du MJ, bougies, parchemin, dés) | Page d'accueil |
 | 6 | **Direction artistique « Grand Grimoire »** : typographie small-caps, titres dorés en dégradé, panneaux à liseré intérieur, boutons or en relief, onglets segmentés, modales ornées, bulles de chat, frise de chronique, journal de dés stylé, scrollbars et toasts à thème | Partout |
 
+## Nouveautés v12.0 — invitations, campagnes prêtes & actions de combat
+
+| Fonction | Détail |
+|---|---|
+| 🔗 Invitations | Bouton « Inviter » dans l'atelier de carte (MJ) : lien copiable + code de campagne ; bloc « Rejoindre par code » sur l'accueil (recherche serveur automatique) |
+| 🧝 Placement du jeton joueur | Si le jeton du joueur n'est pas sur la carte, une bannière propose « Placer mon jeton » (case libre la plus proche du centre) |
+| ⚔️ Attaque du joueur | En combat, à son tour, le joueur voit les monstres adjacents et attaque avec l'arme de sa fiche : d20 + bonus vs CA, coup critique (×2), dégâts appliqués au jeton et au combattant, journal + dés 3D + sons |
+| 🏃 Dash | Une fois par tour : déplacement doublé (coût remis à chaque tour, badge « Dash utilisé ») |
+| 🌿 Terrain difficile | Chaque case « 🌿 Terrain difficile » coûte 2 cases de déplacement en combat |
+| 📜 4 campagnes prêtes à jouer | Le Donjon de la Colline Ombreuse (niv 1-2), La Mine des Murmures (niv 2-3), Les Ruines de Valbrume (niv 3-5), Meurtre à la Taverne du Dragon Doré — cartes murées + portes, monstres placés, PNJ avec répliques, zones de rencontre, notes de scénario |
+
 ## Nouveautés v11.0 — déplacements structurés & tours de combat
 
 | # | Amélioration | Où |
@@ -257,7 +268,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v11.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v12.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

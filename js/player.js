@@ -581,6 +581,7 @@ ${listIconHTML(pc, "🧝")}
   function renderMap(content, pc) {
     const m = session.maps.find(mp => mp.id === session.activeMapId) || session.maps[0];
     if (!m) { content.innerHTML = `<div class="empty">Aucune carte pour l'instant.</div>`; return; }
+    const hasMe = session.tokens.some(t => t.characterId === pc.id && t.mapId === m.id);
     content.innerHTML = `
       <div class="panel">
         <div class="panel-title"><h3>🗺️ ${esc(m.name)}</h3>
@@ -597,6 +598,7 @@ ${listIconHTML(pc, "🧝")}
           </div>
           <span class="tool-current" id="pl-ping-hint">${pingMode ? "Cliquez sur la carte pour placer un ping…" : ""}</span>
         </div>
+        ${!hasMe ? `<div class="turn-banner mine" style="margin-bottom:.6rem">🧝 Votre jeton n'est pas encore sur cette carte. <button class="small primary" id="pl-place-me">Placer mon jeton</button></div>` : ""}
         <div class="map-wrap" id="pl-map-wrap">
           <div id="pl-map-stage" style="position:relative;pointer-events:none">
             <canvas id="pl-map-canvas"></canvas>
@@ -609,7 +611,7 @@ ${listIconHTML(pc, "🧝")}
           </div>
         </div>
         <div class="muted tiny mt">Vue joueur : le brouillard masque les zones que le MJ n'a pas encore révélées. Les PV s'affichent au-dessus de votre jeton.</div>
-        ${session.combat.active ? renderCombatOverview() : ""}
+        ${session.combat.active ? renderCombatOverview(pc) : ""}
       </div>
     `;
     const canvas = content.querySelector("#pl-map-canvas");
@@ -667,6 +669,21 @@ ${listIconHTML(pc, "🧝")}
       content.querySelector("#pl-ping-toggle").classList.toggle("tool-btn", true);
       content.querySelector("#pl-ping-toggle").classList.toggle("active", pingMode);
     });
+    const placeBtn = content.querySelector("#pl-place-me");
+    if (placeBtn) placeBtn.addEventListener("click", () => placeMyToken(m, pc, content));
+    const dashBtn = content.querySelector("#pl-dash");
+    if (dashBtn) dashBtn.addEventListener("click", () => {
+      const turn = session.combatants[session.combat.turnIndex];
+      if (!turn || turn.characterId !== pc.id || turn.dashed) return;
+      turn.moveUsed = Math.max(0, (turn.moveUsed || 0) - speedToCells(pc.speed));
+      turn.dashed = true;
+      Store.save();
+      toast("🏃 Dash ! Votre déplacement est doublé ce tour");
+      renderMain();
+    });
+    content.querySelectorAll("[data-atk]").forEach(btn => {
+      btn.addEventListener("click", () => playerAttack(btn.dataset.atk, pc));
+    });
     content.querySelector("#pl-map-wrap").addEventListener("click", ev => {
       const tokEl = ev.target.closest(".token");
       if (tokEl && tokEl.dataset.tokenId) {
@@ -681,7 +698,7 @@ ${listIconHTML(pc, "🧝")}
         const cell = MapView.pixelToCell(ev, canvas.getBoundingClientRect());
         if (cell.x < 0 || cell.y < 0 || cell.x >= m.cols || cell.y >= m.rows) return;
         const me = session.tokens.find(t => t.characterId === pc.id && t.mapId === m.id);
-        if (!me) return;
+        if (!me) { toast("🧝 Utilisez le bouton « Placer mon jeton » ci-dessus"); return; }
         const k = MapView.cellKey(cell.x, cell.y);
         if (m.terrain[k] === "door") {
           if (Math.max(Math.abs(me.x - cell.x), Math.abs(me.y - cell.y)) > 1) {
@@ -804,7 +821,7 @@ ${listIconHTML(pc, "🧝")}
     const origin = last || { x: me.x, y: me.y };
     if (last && last.x === cell.x && last.y === cell.y) {
       me.x = cell.x; me.y = cell.y;
-      turn.moveUsed = (turn.moveUsed || 0) + movePath.length;
+      turn.moveUsed = (turn.moveUsed || 0) + movePath.reduce((a, s) => a + (s.cost || 1), 0);
       movePath = [];
       drawMovePath(canv.moveCanvas, m, me, []);
       Store.save();
@@ -824,21 +841,34 @@ ${listIconHTML(pc, "🧝")}
       return;
     }
     const budget = speedToCells(pc.speed);
-    if ((turn.moveUsed || 0) + movePath.length >= budget) {
-      toast("\ud83c\udfc3 Plus de d\u00e9placement ce tour (" + (turn.moveUsed || 0) + "/" + budget + " cases)");
+    const spent = (turn.moveUsed || 0) + movePath.reduce((a, s) => a + (s.cost || 1), 0);
+    const nextCost = m.terrain[MapView.cellKey(cell.x, cell.y)] === "difficult" ? 2 : 1;
+    if (spent + nextCost > budget) {
+      toast("\ud83c\udfc3 Plus de d\u00e9placement ce tour (" + spent + "/" + budget + " cases)");
       return;
     }
     if (!passableCell(m, cell.x, cell.y)) { toast("\ud83d\udeab Passage bloqu\u00e9"); return; }
     if (occupiedCell(m, cell.x, cell.y, me.id)) { toast("\ud83d\udeab La case est occup\u00e9e"); return; }
-    movePath.push({ x: cell.x, y: cell.y });
+    const stepCost = m.terrain[MapView.cellKey(cell.x, cell.y)] === "difficult" ? 2 : 1;
+    if (stepCost === 2) toast("\ud83c\udf3f Terrain difficile : cette case co\u00fbte 2 de d\u00e9placement");
+    movePath.push({ x: cell.x, y: cell.y, cost: stepCost });
     drawMovePath(canv.moveCanvas, m, me, movePath);
     toast("\u27a1\ufe0f Case " + movePath.length + " : recliquez la m\u00eame case pour valider");
   }
 
-  function renderCombatOverview() {
+  function renderCombatOverview(pc) {
     const cur = session.combatants[session.combat.turnIndex];
     const myTurnPc = cur && cur.characterId === charId ? session.characters.find(p => p.id === charId) : null;
     const budget = myTurnPc ? speedToCells(myTurnPc.speed) - (cur.moveUsed || 0) : 0;
+    const mCur = session.maps.find(mp => mp.id === session.activeMapId) || session.maps[0];
+    const meTok = pc && mCur ? session.tokens.find(t => t.characterId === pc.id && t.mapId === mCur.id) : null;
+    const targets = meTok && mCur ? session.tokens.filter(t => t.mapId === mCur.id && t.kind === "monster" && !t.hidden && (t.hp || 0) > 0 && Math.max(Math.abs(t.x - meTok.x), Math.abs(t.y - meTok.y)) <= 1) : [];
+    const atk = myTurnPc && (myTurnPc.attacks || [])[0];
+    const atkHtml = !myTurnPc ? "" : !atk
+      ? `<div class="tiny muted">Aucune attaque sur votre fiche.</div>`
+      : !targets.length
+        ? `<div class="tiny muted">Aucune cible adjacente — approchez-vous pour attaquer.</div>`
+        : targets.map(t => `<div class="row" style="gap:.5rem;margin:.25rem 0"><button class="small danger" data-atk="${t.id}" title="Attaque ${esc(atk.name)} (${esc(atk.bonus)}) contre ${esc(t.name)}">⚔️ ${esc(atk.name)} → ${esc(t.name)}</button><span class="tiny muted">CA ${t.ac || 10} · ${esc(atk.damage)} ${esc(atk.dmgType || "")}</span></div>`).join("");
     const rows = session.combatants.map((c, i) => {
       const active = i === session.combat.turnIndex;
       return `<div class="init-row ${active ? "active" : ""}">
@@ -851,10 +881,87 @@ ${listIconHTML(c, "👤")}
       </div>`;
     }).join("");
     const banner = cur ? `<div class="turn-banner ${myTurnPc ? "mine" : ""}">${myTurnPc
-      ? `🎯 À vous de jouer, ${esc(myTurnPc.name)} ! <span class="badge gold">🏃 ${budget} case(s) de déplacement restante(s)</span>`
+      ? `🎯 À vous de jouer, ${esc(myTurnPc.name)} ! <span class="badge gold">🏃 ${budget} case(s) de déplacement restante(s)</span>${cur.dashed ? ' <span class="badge">Dash utilisé</span>' : ' <button class="small" id="pl-dash" title="Action : doublez votre déplacement ce tour (une fois par tour)">🏃 Dash</button>'}`
       : `⏳ Au tour de <strong>${esc(cur.name)}</strong>`}</div>` : "";
-    return `<h3 class="mt">⚔️ Ordre d'initiative (round ${session.combat.round})</h3>${banner}${rows}
+    return `<h3 class="mt">⚔️ Ordre d'initiative (round ${session.combat.round})</h3>${banner}
+      ${myTurnPc ? `<div class="card mt"><strong>⚔️ Attaque</strong><div class="mt">${atkHtml}</div></div>` : ""}${rows}
       <div class="muted tiny mt">🏃 En combat, cliquez une case adjacente (autant de fois que votre vitesse le permet), puis recliquez la dernière case pour valider. Cliquez votre jeton pour annuler le chemin.</div>`;
+  }
+
+  /* ===== v12 — placement du jeton joueur, Dash, attaque au contact ===== */
+  function findFreeCell(m) {
+    const cx = Math.floor(m.cols / 2), cy = Math.floor(m.rows / 2);
+    for (let r = 0; r < Math.max(m.cols, m.rows); r++) {
+      for (let y = cy - r; y <= cy + r; y++) {
+        for (let x = cx - r; x <= cx + r; x++) {
+          if (x < 0 || y < 0 || x >= m.cols || y >= m.rows) continue;
+          if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== r) continue;
+          if (passableCell(m, x, y) && !occupiedCell(m, x, y, null)) return { x, y };
+        }
+      }
+    }
+    return null;
+  }
+  function placeMyToken(m, pc, content) {
+    if (session.tokens.some(t => t.characterId === pc.id && t.mapId === m.id)) { toast("Votre jeton est déjà sur cette carte"); return; }
+    const cell = findFreeCell(m);
+    if (!cell) { toast("🚫 Aucune case libre sur cette carte"); return; }
+    session.tokens.push({
+      id: Store.uid("tok"), mapId: m.id, x: cell.x, y: cell.y,
+      name: pc.name, kind: "pc", characterId: pc.id,
+      hp: pc.hpCurrent != null ? pc.hpCurrent : pc.hpMax, maxHp: pc.hpMax, ac: pc.ac || 10,
+      icon: pc.icon || "🧝", color: "#4a7fb5", size: 1, monsterId: null,
+      conditions: [], showHp: true, hidden: false, prop: false, loot: null,
+    });
+    session.chronicle = session.chronicle || [];
+    session.chronicle.unshift({ t: Date.now(), icon: "🧝", text: `${pc.name} place son jeton sur ${m.name}` });
+    if (session.chronicle.length > 200) session.chronicle = session.chronicle.slice(0, 200);
+    Store.save();
+    toast("🧝 Jeton placé en (" + cell.x + ", " + cell.y + ")");
+    renderMap(content, pc);
+  }
+  function playerAttack(tokenId, pc) {
+    const turn = session.combatants[session.combat.turnIndex];
+    if (!session.combat.active || !turn || turn.characterId !== pc.id) { toast("⏳ Ce n'est pas votre tour"); return; }
+    const atk = (pc.attacks || [])[0];
+    if (!atk) { toast("Aucune attaque sur votre fiche"); return; }
+    const tk = session.tokens.find(t => t.id === tokenId);
+    if (!tk) return;
+    const nat = Dice.rollDie(20);
+    const bonus = parseInt(String(atk.bonus || "0").replace(/[^0-9+-]/g, ""), 10) || 0;
+    const total = nat + bonus;
+    const crit = nat === 20, fail = nat === 1;
+    const hit = crit || (!fail && total >= (tk.ac || 10));
+    let dmg = 0;
+    if (hit) {
+      dmg = Dice.roll(atk.damage).total;
+      if (crit) dmg *= 2;
+      tk.hp = Math.max(0, (tk.hp || 0) - dmg);
+      const cbt = session.combatants.find(c => c.sourceTokenId === tk.id);
+      if (cbt) cbt.hp = tk.hp;
+    }
+    session.chronicle = session.chronicle || [];
+    session.chronicle.unshift({
+      t: Date.now(), icon: crit ? "💥" : hit ? "⚔️" : "💨",
+      text: crit ? `${pc.name} réalise un COUP CRITIQUE sur ${tk.name} (${atk.name}, ${total}) : ${dmg} dégâts !`
+           : hit ? `${pc.name} touche ${tk.name} (${atk.name}, ${total} vs CA ${tk.ac || 10}) : ${dmg} dégâts`
+                 : `${pc.name} manque ${tk.name} (${atk.name}, ${total} vs CA ${tk.ac || 10})`,
+    });
+    if (session.chronicle.length > 200) session.chronicle = session.chronicle.slice(0, 200);
+    if (tk.hp <= 0) session.chronicle.unshift({ t: Date.now(), icon: "☠️", text: `${tk.name} s'effondre sous les coups de ${pc.name}` });
+    Store.save();
+    if (typeof window.showDice3D === "function") {
+      try { window.showDice3D({ who: pc.name, notation: "1d20" + (bonus >= 0 ? "+" + bonus : String(bonus)), total, crit, fail: fail && !hit }); } catch (e) {}
+    }
+    const layer = document.getElementById("pl-tokens-layer");
+    if (hit && layer && MapView.showDamage) {
+      try { MapView.showDamage(layer, tk, -dmg); MapView.hitFlash(layer, tk); } catch (e) {}
+    }
+    if (window.Sound) { try { Sound.hit(); } catch (e) {} }
+    toast(crit ? "💥 Coup critique ! " + dmg + " dégâts"
+         : hit ? "⚔️ Touché : " + dmg + " dégâts (" + total + " vs CA " + (tk.ac || 10) + ")"
+               : "💨 Raté (" + total + " vs CA " + (tk.ac || 10) + ")");
+    renderMain();
   }
 
   /* ---------- Dés ---------- */

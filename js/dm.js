@@ -141,6 +141,27 @@ const DM = (() => {
     if (el) el.innerHTML = `MJ — <strong>${esc(session.name)}</strong>`;
   }
 
+  function openInviteModal() {
+    const link = location.origin + location.pathname + "#/player/" + session.id;
+    openModal("🔗 Inviter des joueurs", `
+      <p>Vos amis ouvrent ce lien dans leur navigateur : la campagne apparaît sur leur accueil, ils créent leur personnage et rejoignent la table.</p>
+      <div class="row" style="gap:.4rem">
+        <input id="invite-link" readonly value="${esc(link)}" style="flex:1">
+        <button class="small" id="invite-copy" title="Copier le lien">📋 Copier</button>
+      </div>
+      <div class="muted tiny mt">Code de la campagne : <strong>${esc(session.id)}</strong> (collable dans « Rejoindre par code » sur l'accueil).</div>
+      <div class="muted tiny mt">📡 Pour jouer à distance, la synchronisation doit être active (lancez « node server.js » ou Docker) et vos amis doivent pouvoir atteindre votre machine (même réseau local, ou tunnel/port redirigé de votre côté).</div>
+    `, (modal) => {
+      const c = modal.querySelector("#invite-copy");
+      if (c) c.addEventListener("click", () => {
+        const inp = modal.querySelector("#invite-link");
+        const done = () => toast("Lien copié — partagez-le avec vos joueurs");
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inp.value).then(done, () => { inp.select(); document.execCommand("copy"); done(); });
+        else { inp.select(); document.execCommand("copy"); done(); }
+      });
+    });
+  }
+
   function renderMapTab(content) {
     const m = map();
     content.innerHTML = `
@@ -155,6 +176,7 @@ const DM = (() => {
             <div class="row">
               <button class="small" id="btn-rename-map" title="Renommer">✏️</button>
               <button class="small" id="btn-resize-map" title="Redimensionner">📐</button>
+              <button class="small" id="btn-invite" title="Inviter des joueurs : copiez le lien de la campagne">🔗 Inviter</button>
               <button class="small" id="dm-voice" title="Vocal de table (expérimental) — audio pair-à-pair entre les appareils connectés à la campagne">🎙️ Vocal</button>
               <button class="small" id="btn-fullscreen" title="Plein écran (afficher la table)">⛶️</button>
               <button class="small danger" id="btn-del-map" title="Supprimer">🗑️</button>
@@ -273,6 +295,7 @@ const DM = (() => {
       }
     });
     content.querySelector("#btn-fullscreen").addEventListener("click", toggleFullscreen);
+    content.querySelector("#btn-invite").addEventListener("click", openInviteModal);
 
     const vBtn = content.querySelector("#dm-voice");
     if (vBtn && window.Voice) {
@@ -2391,7 +2414,7 @@ const DM = (() => {
       if (cb.active) { cb.active = false; cb.round = 0; cb.turnIndex = 0; }
       else {
         cb.active = true; cb.round = 1; cb.turnIndex = 0;
-        session.combatants.forEach(c => { c.moveUsed = 0; });
+        session.combatants.forEach(c => { c.moveUsed = 0; c.dashed = false; });
         chron("⚔️", "Le combat commence !");
       }
       commit(); renderCombatTab(content);
@@ -2402,7 +2425,7 @@ const DM = (() => {
       cb.turnIndex++;
       if (cb.turnIndex >= session.combatants.length) { cb.turnIndex = 0; cb.round++; chron("⏱️", `Round ${cb.round} !`); }
       const nxt = session.combatants[cb.turnIndex];
-      if (nxt) nxt.moveUsed = 0;
+      if (nxt) { nxt.moveUsed = 0; nxt.dashed = false; }
       commit(); renderCombatTab(content);
     });
     content.querySelector("#cb-clear").addEventListener("click", () => {

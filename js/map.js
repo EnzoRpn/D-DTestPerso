@@ -393,12 +393,12 @@ const MapView = (() => {
         if (t === "wall") drawWall(ctx, map, x, y, px, py, th);
         else if (t === "water") drawWater(ctx, map, x, y, px, py);
         else if (t === "lava") drawLava(ctx, x, y, px, py);
-        else if (t === "door") drawDoor(px, py);
-        else if (t === "pit") drawPit(px, py);
+        else if (t === "door") drawDoor(ctx, px, py);
+        else if (t === "pit") drawPit(ctx, px, py);
         else if (t === "difficult") drawDifficult(ctx, map, x, y, px, py);
         else if (t === "arbre") drawTree(ctx, x, y, px, py);
         else if (t === "rocher") drawRock(ctx, x, y, px, py);
-        else if (t === "escaliers") drawStairs(px, py);
+        else if (t === "escaliers") drawStairs(ctx, px, py);
         else if (t) {
           ctx.fillStyle = TERRAIN_TYPES[t].color;
           ctx.fillRect(px, py, CELL, CELL);
@@ -726,12 +726,12 @@ const MapView = (() => {
       if (t === "wall") drawWall(ctx, map, x, y, px, py, th);
       else if (t === "water") drawWater(ctx, map, x, y, px, py);
       else if (t === "lava") drawLava(ctx, x, y, px, py);
-      else if (t === "door") drawDoor(px, py);
-      else if (t === "pit") drawPit(px, py);
+      else if (t === "door") drawDoor(ctx, px, py);
+      else if (t === "pit") drawPit(ctx, px, py);
       else if (t === "difficult") drawDifficult(ctx, map, x, y, px, py);
       else if (t === "arbre") drawTree(ctx, x, y, px, py);
       else if (t === "rocher") drawRock(ctx, x, y, px, py);
-      else if (t === "escaliers") drawStairs(px, py);
+      else if (t === "escaliers") drawStairs(ctx, px, py);
       else if (t) {
         ctx.fillStyle = TERRAIN_TYPES[t].color;
         ctx.fillRect(px, py, CELL, CELL);

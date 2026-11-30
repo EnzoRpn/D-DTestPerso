@@ -1,11 +1,11 @@
 /* ===== sw.js v10 — cache hors-ligne (PWA) =====
    Les fichiers de l'appli sont servis depuis le cache et rafraîchis en tâche de fond ;
    les données (/api/) et les téléversements (/uploads/) restent toujours en ligne. */
-const CACHE = "gs-dnd-v11";
+const CACHE = "gs-dnd-v12";
 const CORE = [
   "./", "./index.html", "./manifest.json",
   "./css/styles.css",
-  "./js/data.js", "./js/dice.js", "./js/sound.js", "./js/storage.js",
+  "./js/data.js", "./js/campaigns.js", "./js/dice.js", "./js/sound.js", "./js/storage.js",
   "./js/sync.js", "./js/auth.js", "./js/map.js", "./js/dm.js", "./js/player.js",
   "./js/voice.js", "./js/app.js",
 ];

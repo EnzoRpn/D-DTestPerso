@@ -161,6 +161,15 @@ window.showDice3D = function (roll) {
         </div>
         <div id="sessions-list"></div>
         <input type="file" id="home-import-file" accept=".json" class="hidden">
+        <div class="row mt" style="margin-top:.8rem;gap:.4rem">
+          <input id="join-code" placeholder="🔗 Code ou lien de campagne reçu d'un ami" style="flex:1" title="Collez l'identifiant de la campagne ou le lien d'invitation complet">
+          <button id="home-join" title="Rejoindre une campagne partagée">Rejoindre</button>
+        </div>
+      </div>
+      <div class="panel" id="ready-campaigns" style="max-width:900px;margin:0 auto 2rem">
+        <div class="panel-title"><h3>📜 Campagnes prêtes à jouer</h3></div>
+        <div class="muted tiny" style="margin-bottom:.6rem">Chaque campagne est générée avec ses cartes déjà murées (murs, portes, salles), ses monstres placés, ses PNJ, ses zones de rencontre et ses notes de scénario. Lancez-en une, ajoutez vos joueurs et jouez !</div>
+        <div class="mode-cards" id="tpl-list"></div>
       </div>
       <div class="panel" id="backups" style="max-width:900px;margin:0 auto 2rem">
         <div class="panel-title">
@@ -171,7 +180,7 @@ window.showDice3D = function (roll) {
         <div id="backups-list"></div>
       </div>
       <div class="app-footer">
-        🐉 Griffes &amp; Sortilèges — v10.0 · Icônes de jeu par
+        🐉 Griffes &amp; Sortilèges — v12.0 · Icônes de jeu par
         <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0) ·
         Illustrations générées par IA · Règles inspirées du SRD 5.1 (CC BY 4.0) ·
         <span id="sync-indicator" title="Lancez « node server.js » pour synchroniser plusieurs appareils en temps réel">📱 Multi-appareils : inactif</span>
@@ -231,6 +240,56 @@ window.showDice3D = function (roll) {
         if (s) { toast("Campagne importée !"); renderHome(); }
       };
       reader.readAsText(file);
+    });
+
+    const tplList = app().querySelector("#tpl-list");
+    if (tplList) {
+      (window.CAMPAIGN_TEMPLATES || []).forEach(tpl => {
+        const card = document.createElement("div");
+        card.className = "card mode-card";
+        card.innerHTML = `
+          <div class="mc-icon">${tpl.cover || "🗺️"}</div>
+          <h3>${esc(tpl.name)}</h3>
+          <div class="tiny muted" style="min-height:2.6em">${esc(tpl.tagline)}</div>
+          <div class="row" style="gap:.4rem;margin:.5rem 0">
+            <span class="badge blue">Niveaux ${esc(tpl.levels)}</span>
+            <span class="badge">${(tpl.maps || []).length} carte(s)</span>
+          </div>
+          <button class="primary" data-launch="${esc(tpl.id)}">▶️ Lancer cette campagne</button>
+        `;
+        card.querySelector("[data-launch]").addEventListener("click", () => {
+          if (!window.Campaigns) { toast("Modules de campagnes indisponibles"); return; }
+          const tpl2 = (Campaigns.list() || []).find(t => t.id === tpl.id) || tpl;
+          const s = Campaigns.build(tpl2);
+          toast("📜 Campagne créée : " + s.name);
+          location.hash = "#/dm/" + s.id;
+        });
+        tplList.appendChild(card);
+      });
+    }
+
+    const joinBtn = app().querySelector("#home-join");
+    if (joinBtn) joinBtn.addEventListener("click", () => {
+      const inp = app().querySelector("#join-code");
+      let code = (inp.value || "").trim();
+      const mHash = code.match(/#\/player\/([A-Za-z0-9_-]+)/);
+      if (mHash) code = mHash[1];
+      if (!code) { toast("Collez le code ou le lien de la campagne"); return; }
+      const tryGo = () => {
+        if (Store.getSession(code)) { location.hash = "#/player/" + code; return true; }
+        return false;
+      };
+      if (tryGo()) return;
+      if (window.Sync && Sync.isActive()) {
+        toast("🔎 Recherche de la campagne sur le serveur…");
+        fetch("/api/sessions").then(r => r.json()).then(d => {
+          if (d && d.data && Array.isArray(d.data.sessions)) Store.importAll(d.data);
+          if (tryGo()) toast("✅ Campagne rejointe !");
+          else toast("Campagne introuvable — vérifiez le code");
+        }).catch(() => toast("Serveur de synchronisation injoignable"));
+      } else {
+        toast("Campagne introuvable — la synchronisation multi-appareils doit être active");
+      }
     });
 
     const syncInd = app().querySelector("#sync-indicator");
