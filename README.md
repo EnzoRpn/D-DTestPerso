@@ -156,6 +156,22 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 | 5 | **Nouvelle bannière d'accueil** (table du MJ, bougies, parchemin, dés) | Page d'accueil |
 | 6 | **Direction artistique « Grand Grimoire »** : typographie small-caps, titres dorés en dégradé, panneaux à liseré intérieur, boutons or en relief, onglets segmentés, modales ornées, bulles de chat, frise de chronique, journal de dés stylé, scrollbars et toasts à thème | Partout |
 
+## Nouveautés v9.0 — audio, visuel & outils de table
+
+| # | Amélioration | Détail |
+|---|---|---|
+| 1 | **Bruitages d'actions** (synthèse Web Audio, zéro fichier) : rugissement, frappe d'épée, boule de feu, pas qui approchent, porte qui grince, pièces d'or… | Panneau MJ 🔊 Bruitages (onglet 🎵) ; rugissement automatique quand un monstre est placé sur la carte |
+| 2 | **Musiques thématiques intégrées** : combat (tambours), tension (traquenard), victoire (fanfare), repos (feu de camp) — boucles WAV de ~45 s | Onglet MJ 🎵 → « Bibliothèque intégrée » ; diffusées aux joueurs comme un morceau importé |
+| 3 | **Enchaînement automatique + fondu enchaîné** : à la fin d'une piste, la suivante démarre (combat → victoire → repos…) avec un crossfade doux | Case « Enchaîner automatiquement » (mémorisée par campagne) ; volume réglable côté joueur 🔈 |
+| 4 | **Ambiances nuit & crépuscule** : grillons (nuit), vent doux et oiseaux clairsemés (crépuscule) | Sélecteur Météo : 🌙 Nuit et 🌇 Crépuscule jouent désormais leur propre nappe sonore |
+| 5 | **Fonds de carte illustrés** : 12 scènes peintes (taverne, crypte, temple, port, montagne, forêt, village, marché, marais, canyon, palais, ruines) affichées sous la grille | Sélecteur « Fond » dans la barre d'outils carte — visible côté MJ et côté joueurs |
+| 6 | **Jetons animés** : apparition en pop, glissement fluide (transition 0,18 s), aura pulsante pour les PJ, désactivée pendant le drag et si « animations réduites » | Automatique |
+| 7 | **Bestiaire étendu à 50 monstres** (35 nouvelles fiches SRD avec portraits 512×512) : cultiste, acolyte, chevalier, bugbear, drow, duergar, azer, gargouille, goule, ghast, momie, spectre, spectre avide, ombre, serviteur vampirique, harpie, manticore, minotaure, griffon, pégase, basilic, centaure, chimère, cockatrice, géants, abolethe, hydre… | Onglet 📚 Bestiaire |
+| 8 | **Composeur de rencontre** : choix des créatures, budget XP calculé avec les seuils du DMG et multiplicateur par nombre, difficulté colorée (triviale → mortelle), placement aléatoire sur la carte ou ajout au combat en un clic | Onglet ⚔️ Combat |
+| 9 | **PNJ & commerçants** : fiches avec or, inventaire cliquable et notes ; bouton 🎁 Donner qui met l'objet dans l'équipement d'un PJ (chroniqué) | Onglet 👥 Personnages |
+| 10 | **Calendrier de campagne** : jour + heure, phase du jour (aube/jour/crépuscule/nuit), repos court, repos long (+8 h qui soigne tout le groupe) | Onglet MJ 🎲 ; date affichée côté joueurs (onglet 📋 Table) |
+| 11 | **Macros d'attaque en un clic** : depuis le tracker d'initiative, chaque monstre expose ses attaques (jet d'attaque + dégâts automatiques, critique/échec détecté, chroniqué) | Lignes du tracker ⚔️ Combat |
+
 ## Poids de l'application
 
 L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 Mo, ambiances ~11 Mo, icônes/textures/bannière ~1 Mo). Vos données personnelles (images et musiques téléversées) vont dans `data/uploads/` en dehors de l'application : avec **2 à 3 Go** alloués, vous pouvez stocker **des centaines d'heures de musique et des milliers d'images** — c'est largement suffisant, même pour des années de sessions.
@@ -194,7 +210,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v8.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v9.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

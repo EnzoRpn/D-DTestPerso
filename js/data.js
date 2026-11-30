@@ -219,6 +219,343 @@ const PRESET_MONSTERS = [
     ],
     traits: ["Immunité poison, épuisement, charmé", "Hâte (Recharge 5-6)"],
   },
+  {
+    id: "m-cultiste", name: "Cultiste", cr: "1/8", xp: 25, hp: 9, hitDice: "2d8", ac: 12, speed: "9 m",
+    type: "Humanoïde (humain)", size: "M", icon: "🕯️", color: "#8a3a5a",
+    abilities: { for: 11, dex: 12, con: 10, int: 10, sag: 10, cha: 13 },
+    attacks: [
+      { name: "Dague", bonus: "+3", damage: "1d4+1", dmgType: "perforant" }
+    ],
+    traits: ["Dévot fanatique", "Aveuglé par la foi : avantage contre la peur"],
+  },
+  {
+    id: "m-acolyte", name: "Acolyte", cr: "1/4", xp: 50, hp: 9, hitDice: "2d8", ac: 12, speed: "9 m",
+    type: "Humanoïde (humain)", size: "M", icon: "📖", color: "#a08a3a",
+    abilities: { for: 10, dex: 10, con: 10, int: 10, sag: 14, cha: 11 },
+    attacks: [
+      { name: "Massue", bonus: "+2", damage: "1d6", dmgType: "contondant" }
+    ],
+    traits: ["Incantation (DD 11) : thaumaturgie, soin des blessures (1d8+2), blessure inférieure", "Relie les blessures des fidèles"],
+  },
+  {
+    id: "m-mercenaire", name: "Mercenaire archer", cr: "1/2", xp: 100, hp: 16, hitDice: "3d8+3", ac: 14, speed: "9 m",
+    type: "Humanoïde (humain)", size: "M", icon: "🏹", color: "#6a7a5a",
+    abilities: { for: 11, dex: 13, con: 12, int: 10, sag: 10, cha: 10 },
+    attacks: [
+      { name: "Arbalète légère", bonus: "+3", damage: "1d8+1", dmgType: "perforant", note: "portée 24 m" },
+      { name: "Dague", bonus: "+1", damage: "1d4", dmgType: "perforant" }
+    ],
+    traits: ["Perce-armure : ignore la couverture", "Loyauté achetée"],
+  },
+  {
+    id: "m-berserker", name: "Berserker", cr: "2", xp: 450, hp: 67, hitDice: "9d10+18", ac: 13, speed: "9 m",
+    type: "Humanoïde (humain)", size: "M", icon: "🪓", color: "#8a4a2a",
+    abilities: { for: 16, dex: 12, con: 17, int: 9, sag: 11, cha: 9 },
+    attacks: [
+      { name: "Hache à deux mains", bonus: "+5", damage: "1d12+3", dmgType: "tranchant" }
+    ],
+    traits: ["Fureur : dégâts contondants/tranchants/perforants réduits de moitié", "Furie irrépressible"],
+  },
+  {
+    id: "m-chevalier", name: "Chevalier", cr: "3", xp: 700, hp: 52, hitDice: "8d10+8", ac: 18, speed: "9 m",
+    type: "Humanoïde (humain)", size: "M", icon: "🛡️", color: "#4a5a8a",
+    abilities: { for: 16, dex: 11, con: 14, int: 11, sag: 11, cha: 15 },
+    attacks: [
+      { name: "Épée longue", bonus: "+5", damage: "1d8+3", dmgType: "tranchant" },
+      { name: "Attaque suprême (2 attaques)", bonus: "+5", damage: "2d8+3", dmgType: "tranchant" }
+    ],
+    traits: ["Parade : +3 CA contre une attaque", "Brave : avantage contre la peur"],
+  },
+  {
+    id: "m-hobgobelin", name: "Hobgobelin", cr: "1/2", xp: 100, hp: 11, hitDice: "2d8+2", ac: 18, speed: "9 m",
+    type: "Humanoïde (gobelin)", size: "M", icon: "👺", color: "#a04a2a",
+    abilities: { for: 13, dex: 12, con: 12, int: 10, sag: 10, cha: 9 },
+    attacks: [
+      { name: "Épée longue", bonus: "+3", damage: "1d8+1", dmgType: "tranchant" },
+      { name: "Arc long", bonus: "+3", damage: "1d8+1", dmgType: "perforant", note: "portée 45 m" }
+    ],
+    traits: ["Esprit de légion : +2 CA aux alliés adjacents", "Discipline militaire"],
+  },
+  {
+    id: "m-bugbear", name: "Bugbear", cr: "1", xp: 200, hp: 27, hitDice: "5d8+5", ac: 16, speed: "9 m",
+    type: "Humanoïde (gobelin)", size: "M", icon: "👹", color: "#6a5a2a",
+    abilities: { for: 15, dex: 14, con: 13, int: 8, sag: 11, cha: 8 },
+    attacks: [
+      { name: "Gourdin", bonus: "+4", damage: "2d8+2", dmgType: "contondant", note: "surprise : +2d6" },
+      { name: "Griffes", bonus: "+4", damage: "2d6+2", dmgType: "tranchant" }
+    ],
+    traits: ["Embuscade surprenante", "Corpuel : portée +1,5 m"],
+  },
+  {
+    id: "m-gnoll", name: "Gnoll", cr: "1/2", xp: 100, hp: 22, hitDice: "5d8", ac: 15, speed: "9 m",
+    type: "Humanoïde (gnoll)", size: "M", icon: "🐕", color: "#8a7a3a",
+    abilities: { for: 14, dex: 12, con: 11, int: 6, sag: 10, cha: 7 },
+    attacks: [
+      { name: "Lance", bonus: "+4", damage: "1d6+2", dmgType: "perforant" },
+      { name: "Morsure", bonus: "+4", damage: "1d4+2", dmgType: "perforant" }
+    ],
+    traits: ["Fureur dévorante quand un ennemi tombe à 0 PV", "Meute hurlante"],
+  },
+  {
+    id: "m-drow", name: "Drow", cr: "1/4", xp: 50, hp: 13, hitDice: "3d8", ac: 15, speed: "9 m",
+    type: "Humanoïde (elfe)", size: "M", icon: "🗡️", color: "#5a3a6a",
+    abilities: { for: 10, dex: 14, con: 10, int: 11, sag: 12, cha: 12 },
+    attacks: [
+      { name: "Rapier", bonus: "+3", damage: "1d8+2", dmgType: "perforant" },
+      { name: "Arbalète de main", bonus: "+4", damage: "1d6+2", dmgType: "perforant", note: "portée 9 m" }
+    ],
+    traits: ["Vision dans le noir 36 m", "Sensibilité à la lumière du soleil", "Magie innée : lumières dansantes"],
+  },
+  {
+    id: "m-duergar", name: "Duergar", cr: "1", xp: 200, hp: 26, hitDice: "4d8+8", ac: 16, speed: "7,5 m",
+    type: "Humanoïde (nain)", size: "M", icon: "⛏️", color: "#7a6a5a",
+    abilities: { for: 14, dex: 11, con: 14, int: 11, sag: 10, cha: 9 },
+    attacks: [
+      { name: "Guerre", bonus: "+4", damage: "1d8+2", dmgType: "tranchant" },
+      { name: "Javelot", bonus: "+4", damage: "1d6+2", dmgType: "perforant", note: "portée 9 m" }
+    ],
+    traits: ["Agrandissement (1/jour)", "Invisibilité (1/jour)", "Avantage contre les sorts et poison"],
+  },
+  {
+    id: "m-troglodyte", name: "Troglodyte", cr: "1/2", xp: 100, hp: 13, hitDice: "3d8", ac: 14, speed: "9 m",
+    type: "Humanoïde (troglodyte)", size: "M", icon: "🧌", color: "#5a7a4a",
+    abilities: { for: 14, dex: 10, con: 14, int: 6, sag: 10, cha: 6 },
+    attacks: [
+      { name: "Griffes", bonus: "+2", damage: "1d4+2", dmgType: "tranchant" },
+      { name: "Croc", bonus: "+2", damage: "1d6+2", dmgType: "perforant" }
+    ],
+    traits: ["Puanteur dégouttante : CON DD 12 ou 1 min de poison", "Camouflage dans les cavernes"],
+  },
+  {
+    id: "m-sahuagin", name: "Sahuagin", cr: "1/2", xp: 100, hp: 22, hitDice: "5d8", ac: 12, speed: "9 m, natation 12 m",
+    type: "Humanoïde (sahuagin)", size: "M", icon: "🦈", color: "#2a5a6a",
+    abilities: { for: 13, dex: 11, con: 12, int: 12, sag: 13, cha: 9 },
+    attacks: [
+      { name: "Morsure", bonus: "+3", damage: "1d6+1", dmgType: "perforant" },
+      { name: "Griffes", bonus: "+3", damage: "1d4+1", dmgType: "tranchant" }
+    ],
+    traits: ["Bond prédateur contre une créature à 0 PV", "Frénésie de sang en meute", "Ne respire pas hors de l'eau"],
+  },
+  {
+    id: "m-azer", name: "Azer", cr: "2", xp: 450, hp: 39, hitDice: "6d8+12", ac: 17, speed: "9 m",
+    type: "Élémentaire", size: "M", icon: "🔥", color: "#a05a2a",
+    abilities: { for: 17, dex: 12, con: 15, int: 12, sag: 13, cha: 10 },
+    attacks: [
+      { name: "Guerre de forge", bonus: "+4", damage: "1d8+3", dmgType: "tranchant" }
+    ],
+    traits: ["Corps ardent : 1d4 feu à la saisie", "Immunité feu", "Faiblesse au froid"],
+  },
+  {
+    id: "m-gargouille", name: "Gargouille", cr: "2", xp: 450, hp: 52, hitDice: "7d8+21", ac: 15, speed: "9 m, vol 18 m",
+    type: "Élémentaire", size: "M", icon: "🗿", color: "#6a6a5a",
+    abilities: { for: 15, dex: 11, con: 16, int: 6, sag: 11, cha: 8 },
+    attacks: [
+      { name: "Griffes", bonus: "+4", damage: "1d6+2", dmgType: "tranchant", note: "deux griffes par attaque" }
+    ],
+    traits: ["Apparence statuaire : immobile = indétectable", "Résistance acide, non-magique"],
+  },
+  {
+    id: "m-goule", name: "Goule", cr: "1", xp: 200, hp: 22, hitDice: "5d8", ac: 12, speed: "9 m",
+    type: "Mort-vivant", size: "M", icon: "🧟", color: "#5a6a3a",
+    abilities: { for: 13, dex: 15, con: 10, int: 7, sag: 10, cha: 6 },
+    attacks: [
+      { name: "Griffes", bonus: "+2", damage: "2d4+2", dmgType: "tranchant" },
+      { name: "Morsure", bonus: "+2", damage: "2d6+2", dmgType: "perforant", note: "humanoïde : paralysie 1 min, CON DD 10" }
+    ],
+    traits: ["Toucher paralysant (elfes immunisés)", "Affamé de chair"],
+  },
+  {
+    id: "m-ghast", name: "Ghast", cr: "2", xp: 450, hp: 36, hitDice: "8d8", ac: 13, speed: "9 m",
+    type: "Mort-vivant", size: "M", icon: "🫧", color: "#4a5a2a",
+    abilities: { for: 16, dex: 17, con: 10, int: 11, sag: 10, cha: 8 },
+    attacks: [
+      { name: "Griffes", bonus: "+4", damage: "2d6+3", dmgType: "tranchant" },
+      { name: "Morsure", bonus: "+3", damage: "2d8+3", dmgType: "perforant", note: "paralysie 1 min, CON DD 13" }
+    ],
+    traits: ["Nuage nauséabond : CON DD 10 ou 1 min de poison", "Toucher paralysant", "Résistance nécrifique"],
+  },
+  {
+    id: "m-momie", name: "Momie", cr: "3", xp: 700, hp: 58, hitDice: "9d8+18", ac: 11, speed: "6 m",
+    type: "Mort-vivant", size: "M", icon: "🏺", color: "#a08a5a",
+    abilities: { for: 16, dex: 8, con: 16, int: 6, sag: 10, cha: 12 },
+    attacks: [
+      { name: "Poing momifié", bonus: "+5", damage: "2d8+3", dmgType: "contondant", note: "maladie momie : CON DD 12" }
+    ],
+    traits: ["Malédiction de la momie", "Vulnérabilité au feu", "Terreur momifiée : WIS DD 12 ou paralisé"],
+  },
+  {
+    id: "m-spectre", name: "Spectre", cr: "1", xp: 200, hp: 22, hitDice: "5d8", ac: 12, speed: "vol 12 m (planure)",
+    type: "Mort-vivant", size: "M", icon: "👻", color: "#3a3a5a",
+    abilities: { for: 1, dex: 14, con: 11, int: 13, sag: 12, cha: 15 },
+    attacks: [
+      { name: "Toucher délabrant", bonus: "+4", damage: "1d6+2", dmgType: "nécrotique", note: "PV max réduits d'autant" }
+    ],
+    traits: ["Incorporel : résistance à tout non-magique", "Vol stationnaire", "Sans corps : ne peut pas porter d'objets"],
+  },
+  {
+    id: "m-wight", name: "Spectre avide", cr: "3", xp: 700, hp: 45, hitDice: "9d8+9", ac: 14, speed: "9 m",
+    type: "Mort-vivant", size: "M", icon: "🧛", color: "#2a2a4a",
+    abilities: { for: 15, dex: 14, con: 16, int: 10, sag: 13, cha: 15 },
+    attacks: [
+      { name: "Toucher glacial", bonus: "+4", damage: "3d6+2", dmgType: "nécrotique", note: "PV max réduits d'autant" },
+      { name: "Épée longue", bonus: "+4", damage: "1d8+2", dmgType: "tranchant" }
+    ],
+    traits: ["Drain de vie par le toucher", "Animation des morts (3/jour)", "Résistance à tout non-magique"],
+  },
+  {
+    id: "m-ombre", name: "Ombre", cr: "1/2", xp: 100, hp: 16, hitDice: "3d8+3", ac: 12, speed: "vol 12 m",
+    type: "Mort-vivant", size: "M", icon: "🌑", color: "#2a2a2a",
+    abilities: { for: 6, dex: 14, con: 13, int: 6, sag: 10, cha: 8 },
+    attacks: [
+      { name: "Ombre cachée", bonus: "+4", damage: "2d6+2", dmgType: "nécrotique", note: "FOR réduit de 1d4" }
+    ],
+    traits: ["Amorphes : passe dans les interstices", "Faiblesse à la lumière", "Se cache dans l'ombre"],
+  },
+  {
+    id: "m-serviteur-vampirique", name: "Serviteur vampirique", cr: "1/2", xp: 100, hp: 15, hitDice: "3d8+2", ac: 11, speed: "9 m",
+    type: "Mort-vivant", size: "M", icon: "🦇", color: "#4a2a3a",
+    abilities: { for: 13, dex: 12, con: 14, int: 3, sag: 9, cha: 4 },
+    attacks: [
+      { name: "Morsure", bonus: "+3", damage: "1d6+1", dmgType: "perforant", note: "régénère autant de PV" }
+    ],
+    traits: ["Asservi à son maître vampire", "Incapacité de l'initiative si son maître meurt", "Régénération par la morsure"],
+  },
+  {
+    id: "m-harpie", name: "Harpie", cr: "1", xp: 200, hp: 38, hitDice: "7d8+7", ac: 11, speed: "12 m, vol 12 m",
+    type: "Monstruosité", size: "M", icon: "🦅", color: "#8a6a4a",
+    abilities: { for: 12, dex: 13, con: 12, int: 7, sag: 12, cha: 13 },
+    attacks: [
+      { name: "Griffes", bonus: "+3", damage: "2d4+1", dmgType: "tranchant" }
+    ],
+    traits: ["Chant charmant : WIS DD 11 ou charmé à tout jamais", "Vol planant", "Affamée de chair humaine"],
+  },
+  {
+    id: "m-manticore", name: "Manticore", cr: "3", xp: 700, hp: 68, hitDice: "8d10+24", ac: 17, speed: "9 m, vol 15 m",
+    type: "Monstruosité", size: "G", icon: "🦂", color: "#8a5a3a",
+    abilities: { for: 16, dex: 13, con: 17, int: 7, sag: 12, cha: 8 },
+    attacks: [
+      { name: "Morsure", bonus: "+5", damage: "1d8+3", dmgType: "perforant" },
+      { name: "Griffes", bonus: "+5", damage: "2d6+3", dmgType: "tranchant" },
+      { name: "Éclats de piquants", bonus: "+5", damage: "1d6+3", dmgType: "perforant", note: "jusqu'à 4 piquants, portée 30 m" }
+    ],
+    traits: ["Queue à piquants", "Sanguinaire : ne fuit jamais", "Envol brutal"],
+  },
+  {
+    id: "m-minotaure", name: "Minotaure", cr: "3", xp: 700, hp: 76, hitDice: "9d10+27", ac: 14, speed: "12 m",
+    type: "Monstruosité", size: "G", icon: "🐂", color: "#7a4a2a",
+    abilities: { for: 18, dex: 11, con: 16, int: 6, sag: 16, cha: 9 },
+    attacks: [
+      { name: "Grands pieds", bonus: "+6", damage: "2d8+4", dmgType: "contondant" },
+      { name: "Morsure", bonus: "+6", damage: "1d8+4", dmgType: "perforant" }
+    ],
+    traits: ["Fouet : charge +9 et 2d8+4 supplémentaires", "Labyrinthe inné", "Rage aveugle"],
+  },
+  {
+    id: "m-griffon", name: "Griffon", cr: "2", xp: 450, hp: 59, hitDice: "7d10+21", ac: 12, speed: "9 m, vol 24 m",
+    type: "Monstruosité", size: "G", icon: "🦁", color: "#a07a3a",
+    abilities: { for: 18, dex: 15, con: 16, int: 2, sag: 13, cha: 8 },
+    attacks: [
+      { name: "Bec", bonus: "+6", damage: "1d8+4", dmgType: "perforant" },
+      { name: "Griffes", bonus: "+6", damage: "2d6+4", dmgType: "tranchant" }
+    ],
+    traits: ["Piqué : dive +4 et 2d6+4 supplémentaires", "Monture d'exception", "Vision aiguisée"],
+  },
+  {
+    id: "m-pegase", name: "Pégase", cr: "2", xp: 450, hp: 59, hitDice: "7d10+21", ac: 12, speed: "12 m, vol 18 m",
+    type: "Céleste", size: "G", icon: "🐎", color: "#d0d0d8",
+    abilities: { for: 18, dex: 15, con: 16, int: 10, sag: 15, cha: 13 },
+    attacks: [
+      { name: "Sabots", bonus: "+6", damage: "2d6+4", dmgType: "contondant" }
+    ],
+    traits: ["Vol céleste", "Sauvage : WIS DD 14 pour l'approcher", "Bonne fortune : +2 CA contre une seule attaque"],
+  },
+  {
+    id: "m-basilic", name: "Basilic", cr: "3", xp: 700, hp: 52, hitDice: "8d10+8", ac: 15, speed: "6 m",
+    type: "Monstruosité", size: "M", icon: "🦎", color: "#3a6a3a",
+    abilities: { for: 16, dex: 8, con: 15, int: 2, sag: 8, cha: 7 },
+    attacks: [
+      { name: "Morsure", bonus: "+4", damage: "2d6+2", dmgType: "perforant", note: "pétrification progressive, CON DD 12" }
+    ],
+    traits: ["Regard pétrifiant : CON DD 12 ou pétrifié", "Immunité pétrification", "Venin dormant dans les griffes"],
+  },
+  {
+    id: "m-centaure", name: "Centaure", cr: "2", xp: 450, hp: 45, hitDice: "6d10+12", ac: 12, speed: "12 m",
+    type: "Monstruosité", size: "G", icon: "🐴", color: "#8a5a2a",
+    abilities: { for: 18, dex: 14, con: 14, int: 9, sag: 13, cha: 11 },
+    attacks: [
+      { name: "Pique", bonus: "+6", damage: "2d8+4", dmgType: "perforant" },
+      { name: "Arc long", bonus: "+4", damage: "1d8+2", dmgType: "perforant", note: "portée 45 m" }
+    ],
+    traits: ["Charge : +4 dégâts si >6 m de course", "Course rapide", "Garde-forestier des bois"],
+  },
+  {
+    id: "m-chimere", name: "Chimère", cr: "6", xp: 2300, hp: 114, hitDice: "12d10+48", ac: 14, speed: "9 m, vol 18 m",
+    type: "Monstruosité", size: "G", icon: "🐆", color: "#a04a1a",
+    abilities: { for: 19, dex: 11, con: 19, int: 3, sag: 15, cha: 10 },
+    attacks: [
+      { name: "Morsure", bonus: "+8", damage: "2d8+4", dmgType: "perforant" },
+      { name: "Griffes", bonus: "+8", damage: "2d6+4", dmgType: "tranchant", note: "deux griffes par attaque" },
+      { name: "Souffle de feu (Recharge 5-6)", bonus: "", damage: "8d6", dmgType: "feu", note: "cône de 15 m, DEX DD 15, demi-dégâts" }
+    ],
+    traits: ["Tête de bouc crache le feu", "Corps de lion à la griffe redoutable", "Queue de dragon venimeuse"],
+  },
+  {
+    id: "m-cockatrice", name: "Cockatrice", cr: "1/2", xp: 100, hp: 27, hitDice: "5d8+5", ac: 11, speed: "6 m, vol 18 m",
+    type: "Monstruosité", size: "P", icon: "🐓", color: "#8a6a2a",
+    abilities: { for: 6, dex: 6, con: 14, int: 2, sag: 9, cha: 5 },
+    attacks: [
+      { name: "Bec", bonus: "+3", damage: "1d4", dmgType: "perforant", note: "pétrification progressive, CON DD 11" }
+    ],
+    traits: ["Pétrification progressive", "Petit mais mortel", "Nid de pierres vivantes"],
+  },
+  {
+    id: "m-geant-collines", name: "Géant des collines", cr: "5", xp: 1800, hp: 105, hitDice: "10d12+40", ac: 13, speed: "12 m",
+    type: "Géant", size: "G", icon: "🪨", color: "#8a7a4a",
+    abilities: { for: 21, dex: 8, con: 16, int: 5, sag: 9, cha: 6 },
+    attacks: [
+      { name: "Gourdin géant", bonus: "+8", damage: "3d8+5", dmgType: "contondant" },
+      { name: "Roche", bonus: "+8", damage: "3d10+5", dmgType: "contondant", note: "portée 18 m" }
+    ],
+    traits: ["Coup balayé : renverse une créature de taille G ou moins", "Vorace : mange tout", "Force colossale"],
+  },
+  {
+    id: "m-geant-feu", name: "Géant du feu", cr: "7", xp: 2900, hp: 138, hitDice: "13d12+52", ac: 14, speed: "12 m",
+    type: "Géant", size: "G", icon: "🌋", color: "#a03a1a",
+    abilities: { for: 25, dex: 9, con: 21, int: 8, sag: 10, cha: 10 },
+    attacks: [
+      { name: "Grande épée", bonus: "+9", damage: "4d6+7", dmgType: "tranchant" },
+      { name: "Roche enflammée", bonus: "+9", damage: "4d10+7", dmgType: "contondant", note: "portée 18 m" }
+    ],
+    traits: ["Immunité feu", "Faiblesse au froid", "Discipline de forge", "Connaissance du feu"],
+  },
+  {
+    id: "m-abolethe", name: "Abolethe", cr: "7", xp: 2900, hp: 135, hitDice: "18d8+54", ac: 16, speed: "3 m, natation 12 m",
+    type: "Aberration", size: "G", icon: "🐙", color: "#4a2a6a",
+    abilities: { for: 21, dex: 15, con: 18, int: 19, sag: 17, cha: 18 },
+    attacks: [
+      { name: "Tentacules", bonus: "+8", damage: "2d10+5", dmgType: "contondant", note: "saisie : évasion FOR DD 15" },
+      { name: "Psi-blast", bonus: "+8", damage: "3d8+5", dmgType: "psychique", note: "INT DD 15, demi-dégâts" }
+    ],
+    traits: ["Télépathie 30 m", "Rayon d'envoûtement : CHA DD 15 ou charmé", "Amphibie", "Savoir interdit"],
+  },
+  {
+    id: "m-hydre", name: "Hydre", cr: "8", xp: 3900, hp: 172, hitDice: "16d12+64", ac: 15, speed: "12 m, natation 12 m",
+    type: "Monstruosité", size: "G", icon: "🐍", color: "#2a6a4a",
+    abilities: { for: 20, dex: 12, con: 20, int: 2, sag: 10, cha: 7 },
+    attacks: [
+      { name: "Morsures multiples", bonus: "+8", damage: "1d10+5", dmgType: "perforant", note: "5 têtes : jusqu'à 5 morsures par tour" }
+    ],
+    traits: ["Reproduction de têtes : +1d4 têtes par coup porté (max 12)", "Multiple réactions : 5 par round", "Aquatique redoutable"],
+  },
+  {
+    id: "m-loup-geant", name: "Loup géant", cr: "1", xp: 200, hp: 37, hitDice: "5d10+10", ac: 14, speed: "15 m",
+    type: "Bête", size: "G", icon: "🐺", color: "#6a6a6a",
+    abilities: { for: 17, dex: 15, con: 15, int: 3, sag: 12, cha: 7 },
+    attacks: [
+      { name: "Morsure", bonus: "+5", damage: "2d6+3", dmgType: "perforant", note: "REN DD 13 ou à terre" }
+    ],
+    traits: ["Odorat et ouïe aiguisés", "Chasse en meute : avantage si allié adjacent", "Tactique de pack"],
+  },
 ];
 
 /* Spells (liste courte SRD) */

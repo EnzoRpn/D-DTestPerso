@@ -283,6 +283,50 @@ const MapView = (() => {
   const texCache = {};
   let onTextureReady = null;
 
+  /* ===== v9 — Fonds de carte illustrés (assets/bgs/*.jpg) ===== */
+  const MAP_BGS = [
+    { key: "taverne", name: "Taverne" },
+    { key: "crypte", name: "Crypte" },
+    { key: "temple", name: "Temple" },
+    { key: "port", name: "Port" },
+    { key: "montagne", name: "Montagne" },
+    { key: "foret", name: "Forêt" },
+    { key: "village", name: "Village" },
+    { key: "marche", name: "Marché" },
+    { key: "marais", name: "Marais" },
+    { key: "canyon", name: "Canyon" },
+    { key: "palais", name: "Palais" },
+    { key: "ruines", name: "Ruines" },
+  ];
+  const bgCache = {};
+  let onBgReady = null;
+
+  function bgImage(map) {
+    const key = map && map.bg;
+    if (!key) return null;
+    if (bgCache[key] !== undefined) return bgCache[key];
+    const img = new Image();
+    bgCache[key] = null;
+    img.onload = () => { bgCache[key] = img; if (typeof onBgReady === "function") onBgReady(); };
+    img.onerror = () => { bgCache[key] = null; };
+    img.src = "assets/bgs/" + key + ".jpg";
+    return null;
+  }
+
+  function bgCoverParams(map) {
+    const img = bgImage(map);
+    if (!img) return null;
+    const w = map.cols * CELL, h = map.rows * CELL;
+    const s = Math.max(w / img.width, h / img.height);
+    return { img, s, ox: (w - img.width * s) / 2, oy: (h - img.height * s) / 2, dw: img.width * s, dh: img.height * s };
+  }
+
+  function drawBgCover(ctx, bp, w, h) {
+    ctx.drawImage(bp.img, bp.ox, bp.oy, bp.dw, bp.dh);
+    ctx.fillStyle = "rgba(0,0,0,.24)";
+    ctx.fillRect(0, 0, w, h);
+  }
+
   function themeTexture(th) {
     if (!th.tex) return null;
     if (texCache[th.tex] !== undefined) return texCache[th.tex];
@@ -305,8 +349,11 @@ const MapView = (() => {
     ctx.fillStyle = "#14100c";
     ctx.fillRect(0, 0, w, h);
 
+    const bp = bgCoverParams(map);
     let pattern = null;
-    if (th.tex) {
+    if (bp) {
+      drawBgCover(ctx, bp, w, h);
+    } else if (th.tex) {
       const cached = texCache[th.tex];
       if (cached) {
         pattern = typeof ctx.createPattern === "function" ? ctx.createPattern(cached, "repeat") : null;
@@ -325,7 +372,7 @@ const MapView = (() => {
       for (let x = 0; x < map.cols; x++) {
         const px = x * CELL, py = y * CELL;
         const t = map.terrain[cellKey(x, y)];
-        if (!pattern) {
+        if (!pattern && !bp) {
           ctx.fillStyle = hash2(x, y, 1) > .5 ? th.floor : th.floor2;
           ctx.fillRect(px, py, CELL, CELL);
           ctx.fillStyle = "rgba(0,0,0," + (hash2(x, y, 2) * 0.08).toFixed(3) + ")";
@@ -580,8 +627,9 @@ const MapView = (() => {
     if (!Array.isArray(cells) || !cells.length) return;
     const th = theme(map);
     const ctx = canvas.getContext("2d");
+    const bp = bgCoverParams(map);
     let pattern = null;
-    if (th.tex) {
+    if (!bp && th.tex) {
       const cached = texCache[th.tex];
       if (cached) pattern = typeof ctx.createPattern === "function" ? ctx.createPattern(cached, "repeat") : null;
       else themeTexture(th);
@@ -592,7 +640,9 @@ const MapView = (() => {
       const px = x * CELL, py = y * CELL;
       ctx.save();
       ctx.beginPath(); ctx.rect(px, py, CELL, CELL); ctx.clip();
-      if (pattern) {
+      if (bp) {
+        ctx.drawImage(bp.img, (px - bp.ox) / bp.s, (py - bp.oy) / bp.s, CELL / bp.s, CELL / bp.s, px, py, CELL, CELL);
+      } else if (pattern) {
         ctx.fillStyle = pattern;
         ctx.fillRect(px, py, CELL, CELL);
       } else {
@@ -602,7 +652,7 @@ const MapView = (() => {
         ctx.fillRect(px, py, CELL, CELL);
       }
       const t = map.terrain[cellKey(x, y)];
-      if (!pattern && !t) floorDetail(ctx, map, x, y, px, py, th);
+      if (!pattern && !bp && !t) floorDetail(ctx, map, x, y, px, py, th);
       if (t === "wall") drawWall(ctx, map, x, y, px, py, th);
       else if (t === "water") drawWater(ctx, map, x, y, px, py);
       else if (t === "lava") drawLava(ctx, x, y, px, py);
@@ -662,5 +712,7 @@ const MapView = (() => {
     }
   }
 
-  return { CELL, PING_MS, THEMES, WEATHERS, theme, cellKey, hash2, drawTerrain, drawFogLayer, renderTokens, shouldShowHp, addPing, renderPings, pixelToCell, setTextureReadyCallback, showDamage, hitFlash, renderWeather, computeVision, renderLighting, updateToken, drawTerrainCells, tokenVisionRadius };
+  function setBgReadyCallback(fn) { onBgReady = fn; }
+
+  return { CELL, PING_MS, THEMES, WEATHERS, MAP_BGS, theme, cellKey, hash2, drawTerrain, drawFogLayer, renderTokens, shouldShowHp, addPing, renderPings, pixelToCell, setTextureReadyCallback, setBgReadyCallback, showDamage, hitFlash, renderWeather, computeVision, renderLighting, updateToken, drawTerrainCells, tokenVisionRadius };
 })();

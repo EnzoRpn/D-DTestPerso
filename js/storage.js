@@ -30,12 +30,16 @@ const Store = (() => {
       if (!m.theme) m.theme = "donjon";
       if (!m.weather) m.weather = "jour";
       if (m.light === undefined) m.light = true;
+      if (m.bg === undefined) m.bg = null;
     });
     if (!Array.isArray(s.chat)) s.chat = [];
     if (!Array.isArray(s.chronicle)) s.chronicle = [];
     if (!Array.isArray(s.handouts)) s.handouts = [];
     if (!Array.isArray(s.musicLib)) s.musicLib = [];
     if (s.music === undefined) s.music = null;
+    if (!Array.isArray(s.npcs)) s.npcs = [];
+    if (!s.time || typeof s.time !== "object") s.time = { day: 1, hour: 8 };
+    if (s.musicChain === undefined) s.musicChain = false;
     return s;
   }
 
@@ -171,6 +175,9 @@ const Store = (() => {
       handouts: [],
       musicLib: [],
       music: null,
+      npcs: [],
+      time: { day: 1, hour: 8 },
+      musicChain: false,
       owner: localStorage.getItem("gs-current-user") || null,
     };
     const map = createMapObject("Salle du départ", 30, 20);

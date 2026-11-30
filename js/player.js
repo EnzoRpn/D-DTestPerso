@@ -619,6 +619,10 @@ const Player = (() => {
       MapView.drawTerrain(canvas, m);
       if (m.light) MapView.renderLighting(lightCanvas, m, session.tokens);
     });
+    MapView.setBgReadyCallback(() => {
+      MapView.drawTerrain(canvas, m);
+      if (m.light) MapView.renderLighting(lightCanvas, m, session.tokens);
+    });
     content.querySelector("#pl-ping-toggle").addEventListener("click", () => {
       pingMode = !pingMode;
       content.querySelector("#pl-ping-hint").textContent = pingMode ? "Cliquez sur la carte pour placer un ping…" : "";
@@ -773,7 +777,10 @@ const Player = (() => {
           </div>
         </div>
         <div class="panel">
-          <h3>📜 Documents du MJ</h3>
+          <div class="row-between">
+            <h3>📜 Documents du MJ</h3>
+            <span class="badge gold" id="pl-time-badge" title="Date de campagne"></span>
+          </div>
           <div id="pl-handouts"></div>
           <h3 class="mt">🎵 Ambiance</h3>
           <div id="pl-music"></div>
@@ -828,14 +835,29 @@ const Player = (() => {
       hList.appendChild(row);
     });
 
+    const timeBadge = content.querySelector("#pl-time-badge");
+    if (timeBadge) {
+      const t = session.time || { day: 1, hour: 8 };
+      const phase = (t.hour < 6 || t.hour >= 21) ? "🌙 Nuit" : t.hour < 9 ? "🌅 Aube" : t.hour < 18 ? "☀️ Jour" : "🌇 Crépuscule";
+      timeBadge.textContent = `📅 Jour ${t.day} · ${t.hour}h00 — ${phase}`;
+    }
     const musBox = content.querySelector("#pl-music");
     if (mus && mus.playing) {
       musBox.innerHTML = `<div class="card" style="border-color:var(--accent,#ffd166)">
         <div class="tiny muted">Le MJ diffuse</div>
         <strong>🎵 ${esc(mus.name)}</strong>
         <div class="row mt"><button class="small primary" id="pl-music-play">▶ Écouter</button></div>
+        <div class="row mt"><span class="tiny muted">🔈</span><input type="range" id="pl-music-vol" min="0" max="1" step="0.05" style="flex:1" title="Volume de la musique"></div>
       </div>`;
       musBox.querySelector("#pl-music-play").addEventListener("click", () => playMusic(mus));
+      const vol = musBox.querySelector("#pl-music-vol");
+      if (vol) {
+        try { vol.value = localStorage.getItem("gs-pl-music-vol") || "0.6"; } catch (e) {}
+        vol.addEventListener("input", () => {
+          try { localStorage.setItem("gs-pl-music-vol", vol.value); } catch (e) {}
+          if (audioEl) { try { audioEl.volume = Math.min(1, Math.max(0, +vol.value || 0.6)); } catch (e) {} }
+        });
+      }
     } else if (mus) {
       musBox.innerHTML = `<div class="tiny muted">⏸ Le MJ a arrêté la musique.</div>`;
       stopMusic();
@@ -854,7 +876,9 @@ const Player = (() => {
       if (!audioEl) audioEl = new Audio();
       if (!audioEl.src.endsWith(mus.url)) audioEl.src = mus.url;
       audioEl.loop = true;
-      audioEl.volume = 0.6;
+      let vol = 0.6;
+      try { vol = Math.min(1, Math.max(0, parseFloat(localStorage.getItem("gs-pl-music-vol")) || 0.6)); } catch (e) {}
+      audioEl.volume = vol;
       audioEl.play().then(() => {
         lastMusicKey = mus.url + "|p|" + (mus.startedAt || 0);
       }).catch(() => {

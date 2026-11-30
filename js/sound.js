@@ -108,6 +108,89 @@ window.Sound = (function () {
       tone(1318.5, 0.18, { type: "triangle", vol: 0.08, delay: 0.08 });
     },
 
+    /* ===== v9.0 — Bruitages d'actions (synthèse Web Audio, utilisables par le MJ) ===== */
+    roar() {
+      const c = ac();
+      if (!c) return;
+      try {
+        const o = c.createOscillator();
+        const g = c.createGain();
+        const f = c.createBiquadFilter();
+        f.type = "lowpass";
+        f.frequency.value = 900;
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(170, c.currentTime);
+        o.frequency.exponentialRampToValueAtTime(52, c.currentTime + 0.9);
+        const lfo = c.createOscillator();
+        lfo.frequency.value = 21;
+        const lg = c.createGain();
+        lg.gain.value = 28;
+        lfo.connect(lg); lg.connect(o.frequency);
+        g.gain.setValueAtTime(0.0001, c.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.18, c.currentTime + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 1.0);
+        o.connect(f); f.connect(g); g.connect(c.destination);
+        o.start(); lfo.start();
+        o.stop(c.currentTime + 1.1); lfo.stop(c.currentTime + 1.1);
+      } catch (e) {}
+    },
+
+    sword() {
+      noise(0.09, { freq: 4500, q: 1.2, vol: 0.1 });
+      noise(0.18, { freq: 1700, q: 2, vol: 0.08, delay: 0.06 });
+      tone(1900, 0.1, { type: "sine", vol: 0.035, delay: 0.02 });
+    },
+
+    fireball() {
+      noise(0.7, { freq: 320, q: 0.5, vol: 0.16 });
+      noise(0.25, { freq: 1300, q: 0.8, vol: 0.1, delay: 0.05 });
+      tone(92, 0.5, { type: "sine", vol: 0.1 });
+      tone(58, 0.8, { type: "sawtooth", vol: 0.06, delay: 0.12 });
+    },
+
+    steps() {
+      for (let i = 0; i < 4; i++) {
+        noise(0.06, { freq: 250, q: 1.4, vol: 0.09, delay: i * 0.28 });
+        tone(72, 0.07, { type: "sine", vol: 0.05, delay: i * 0.28 });
+      }
+    },
+
+    door() {
+      tone(140, 0.5, { type: "sawtooth", vol: 0.05 });
+      tone(98, 0.6, { type: "sawtooth", vol: 0.05, delay: 0.12 });
+      noise(0.35, { freq: 340, q: 1.2, vol: 0.09, delay: 0.42 });
+      tone(62, 0.25, { type: "square", vol: 0.1, delay: 0.74 });
+    },
+
+    coin() {
+      [1420, 1820, 2240].forEach((f, i) => {
+        tone(f, 0.1, { type: "triangle", vol: 0.07, delay: i * 0.05 });
+      });
+      tone(2680, 0.2, { type: "sine", vol: 0.04, delay: 0.16 });
+    },
+
+    /* Catalogue des effets jouables depuis le panneau MJ */
+    SFX: [
+      { key: "roar", label: "Rugissement" },
+      { key: "sword", label: "Frappe d'épée" },
+      { key: "fireball", label: "Boule de feu" },
+      { key: "steps", label: "Pas qui approchent" },
+      { key: "door", label: "Porte qui grince" },
+      { key: "coin", label: "Pièces d'or" },
+      { key: "dice", label: "Lancer de dés" },
+      { key: "crit", label: "Coup critique" },
+      { key: "fail", label: "Échec" },
+      { key: "ping", label: "Ping" },
+      { key: "hit", label: "Impact" },
+      { key: "loot", label: "Trésor" },
+    ],
+
+    play(key) {
+      if (typeof this[key] === "function") {
+        try { this[key](); } catch (e) {}
+      }
+    },
+
     /* ===== v8.0 — Ambiances réelles (fichiers WAV en boucle + fondu) ===== */
     AMBIENCE_FILES: {
       donjon:  "assets/audio/amb-donjon.wav",
@@ -119,6 +202,9 @@ window.Sound = (function () {
     WEATHER_FILES: {
       pluie: "assets/audio/amb-pluie.wav",
       orage: "assets/audio/amb-orage.wav",
+      nuit: "assets/audio/amb-nuit.wav",
+      crepuscule: "assets/audio/amb-crepuscule.wav",
+      neige: "assets/audio/amb-neige.wav",
     },
     /* Drone de secours (identique à v6, si fichier indisponible) */
     AMBIENCES: {
