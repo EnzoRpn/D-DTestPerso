@@ -216,7 +216,7 @@ const DM = (() => {
 
     content.querySelector("#map-theme").addEventListener("change", e => {
       m.theme = e.target.value; commit(); redraw();
-      if (window.Sound) Sound.setAmbience(m.theme, m.weather);
+      if (window.Sound) Sound.setAmbience(m.theme, m.weather, "dm:" + session.id);
     });
     content.querySelector("#map-weather").addEventListener("change", e => {
       m.weather = e.target.value; commit();
@@ -237,7 +237,7 @@ const DM = (() => {
     bindCanvasEvents();
     renderInspector();
     MapView.renderWeather(els.weatherLayer, m);
-    if (window.Sound) Sound.setAmbience(m.theme, m.weather);
+    if (window.Sound) Sound.setAmbience(m.theme, m.weather, "dm:" + session.id);
   }
 
   function renderMapsList() {
@@ -2181,5 +2181,6 @@ const DM = (() => {
     doRoll: doRollInternal,
     addRollLog,
     rerenderRollLogs,
+    stopDmAudio,
   };
 })();

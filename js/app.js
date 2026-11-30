@@ -49,6 +49,14 @@
 
   function route() {
     const hash = location.hash || "#/";
+    /* Ambiance : stoppée quand on change de vue (accueil, autre campagne, autre mode) */
+    const parts0 = hash.replace(/^#\//, "").split("/").filter(Boolean);
+    const ambKey = parts0[0] === "dm" && parts0[1] ? "dm:" + parts0[1]
+      : parts0[0] === "player" && parts0[1] ? "pl:" + parts0[1]
+      : "home";
+    try { if (window.Sound) Sound.ambienceContext(ambKey); } catch (e) {}
+    if (parts0[0] !== "player" && window.Player && Player.stopMusic) { try { Player.stopMusic(); } catch (e) {} }
+    if (parts0[0] !== "dm" && window.DM && DM.stopDmAudio) { try { DM.stopDmAudio(); } catch (e) {} }
     const parts = hash.replace(/^#\//, "").split("/").filter(Boolean);
     const nav = document.getElementById("topnav");
     document.querySelectorAll(".modal-backdrop").forEach(m => m.remove());

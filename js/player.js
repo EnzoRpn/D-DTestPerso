@@ -611,7 +611,7 @@ const Player = (() => {
     });
     MapView.renderPings(pingsLayer, session, m);
     MapView.renderWeather(content.querySelector("#pl-weather-layer"), m);
-    if (window.Sound) Sound.setAmbience(m.theme, m.weather);
+    if (window.Sound) Sound.setAmbience(m.theme, m.weather, "pl:" + session.id);
     content.querySelector("#pl-recenter").addEventListener("click", () => {
       content.querySelector("#pl-map-wrap").scrollIntoView({ block: "center" });
     });
@@ -1174,5 +1174,5 @@ const Player = (() => {
     });
   }
 
-  return { mount, createCharacter, openCharacterWizard, openSheetEditor, openImportCharacterModal, parseCharacterJSON, followMusic };
+  return { mount, createCharacter, openCharacterWizard, openSheetEditor, openImportCharacterModal, parseCharacterJSON, followMusic, stopMusic };
 })();

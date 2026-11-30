@@ -5,8 +5,9 @@ window.Sound = (function () {
   let muted = false;
   try { muted = localStorage.getItem("gs-sound-muted") === "1"; } catch (e) { muted = false; }
 
-  let amb = null;   // { audio, gain, theme, raf, fallback:{osc1,osc2,gain,lfo} }
+  let amb = null;   // { audio, themeKey, weatherKey, fallback:{osc1,osc2,gain,lfo} }
   let wet = null;   // couche météo { audio, gain, key }
+  let ambCtx = null; // contexte ("dm:<id>", "pl:<id>", "home") — l'ambiance s'arrête quand il change
 
   function ac() {
     if (muted) return null;
@@ -68,7 +69,7 @@ window.Sound = (function () {
       muted = !muted;
       try { localStorage.setItem("gs-sound-muted", muted ? "1" : "0"); } catch (e) {}
       if (muted) { S.stopAmbience(); }
-      else if (S.__lastTheme) { S.setAmbience(S.__lastTheme, S.__lastWeather); }
+      else if (S.__lastTheme) { S.setAmbience(S.__lastTheme, S.__lastWeather, S.__lastCtx); }
       return muted;
     },
 
@@ -192,15 +193,41 @@ window.Sound = (function () {
       } catch (e) { try { a.pause(); } catch (e2) {} }
     },
 
-    setAmbience(theme, weather) {
+    /* Change de contexte d'écoute : stoppe l'ambiance si on quitte la vue qui la jouait. */
+    ambienceContext(key) {
+      if (ambCtx !== key) {
+        ambCtx = key;
+        S.stopAmbience();
+      }
+    },
+
+    setAmbience(theme, weather, ctxKey) {
+      if (ctxKey != null && ambCtx != null && ambCtx !== ctxKey) {
+        ambCtx = ctxKey;
+      }
       S.__lastTheme = theme;
       S.__lastWeather = weather;
-      S.stopAmbience();
+      S.__lastCtx = ctxKey;
+      /* Déjà en train de jouer exactement cette ambiance dans ce contexte : ne rien faire
+         (évite de relancer la boucle à chaque re-rendu / mise à jour de synchro). */
       const vol = S.getAmbienceVolume();
       const file = S.AMBIENCE_FILES[theme];
+      if (amb && amb.themeKey === theme && !amb.stopped) {
+        if (amb.weatherKey === (weather || null)) return;
+        /* Même thème, météo différente : on remplace seulement la couche météo. */
+        S.stopLoop(wet, 400);
+        wet = null;
+        amb.weatherKey = weather || null;
+        if (weather && S.WEATHER_FILES[weather] && S.WEATHER_FILES[weather] !== file) {
+          wet = S.startLoop(S.WEATHER_FILES[weather], vol * 0.6);
+          if (wet) wet.key = weather;
+        }
+        return;
+      }
+      S.stopAmbience();
       if (file) {
         amb = S.startLoop(file, vol);
-        if (amb) amb.theme = theme;
+        if (amb) { amb.themeKey = theme; amb.weatherKey = weather || null; }
       }
       /* Couche météo par-dessus le thème (évitée si doublon neige) */
       if (weather && S.WEATHER_FILES[weather] && S.WEATHER_FILES[weather] !== file) {
