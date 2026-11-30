@@ -665,12 +665,14 @@ const DM = (() => {
     els.tokensLayer.querySelectorAll(".token").forEach(t => t.classList.toggle("selected", t.dataset.tokenId === tk.id));
     renderInspector();
 
-    const offsetX = ev.clientX - el.offsetLeft;
-    const offsetY = ev.clientY - el.offsetTop;
+    const rect = el.getBoundingClientRect();
+    const offsetX = ev.clientX - rect.left;
+    const offsetY = ev.clientY - rect.top;
     const move = e2 => {
       const wrap = els.tokensLayer.getBoundingClientRect();
-      tk.x = Math.max(0, Math.min(map().cols - 1, Math.round((e2.clientX - offsetX - wrap.left) / MapView.CELL)));
-      tk.y = Math.max(0, Math.min(map().rows - 1, Math.round((e2.clientY - offsetY - wrap.top) / MapView.CELL)));
+      const m = map();
+      tk.x = Math.max(0, Math.min(m.cols - 1, Math.round((e2.clientX - offsetX - wrap.left) / MapView.CELL)));
+      tk.y = Math.max(0, Math.min(m.rows - 1, Math.round((e2.clientY - offsetY - wrap.top) / MapView.CELL)));
       el.style.left = (tk.x * MapView.CELL) + "px";
       el.style.top = (tk.y * MapView.CELL) + "px";
     };
