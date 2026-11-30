@@ -585,13 +585,16 @@ ${listIconHTML(pc, "🧝")}
         <div class="panel-title"><h3>🗺️ ${esc(m.name)}</h3>
           <div class="row">
             <span class="badge ${session.combat.active ? "red" : ""}">${session.combat.active ? `⚔️ Round ${session.combat.round}` : "Pas de combat"}</span>
-            <button class="small" id="pl-recenter">Recentrer</button>
           </div>
         </div>
-        <div class="row" style="margin-bottom:.5rem">
-          <button class="small" id="pl-ping-toggle">📍 Signaler un point (ping)</button>
-          <button class="small" id="pl-voice" title="Vocal de table (expérimental) — audio pair-à-pair">🎙️ Vocal</button>
-          <span class="muted tiny" id="pl-ping-hint">${pingMode ? "Cliquez sur la carte pour placer un ping…" : ""}</span>
+        <div class="toolbar" style="margin-bottom:.5rem">
+          <div class="tool-group">
+            <span class="tool-group-label">Table</span>
+            <button class="small" id="pl-ping-toggle" title="Cliquez ensuite sur la carte pour y signaler un point visible par tous">📍 Ping</button>
+            <button class="small" id="pl-voice" title="Vocal de table (expérimental) — audio pair-à-pair">🎙️ Vocal</button>
+            <button class="small" id="pl-recenter" title="Recentrer la vue sur votre personnage">🎯 Recentrer</button>
+          </div>
+          <span class="tool-current" id="pl-ping-hint">${pingMode ? "Cliquez sur la carte pour placer un ping…" : ""}</span>
         </div>
         <div class="map-wrap" id="pl-map-wrap">
           <div id="pl-map-stage" style="position:relative;pointer-events:none">

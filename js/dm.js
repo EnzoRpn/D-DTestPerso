@@ -160,35 +160,38 @@ const DM = (() => {
               <button class="small danger" id="btn-del-map" title="Supprimer">🗑️</button>
             </div>
           </div>
-          <div class="row-between" style="margin-bottom:.6rem">
-            <div class="row">
-              <span class="muted tiny">Thème :</span>
-              <select id="map-theme" style="width:auto">
-                ${Object.entries(MapView.THEMES).map(([k, t]) => `<option value="${k}" ${m.theme === k ? "selected" : ""}>${t.name}</option>`).join("")}
-              </select>
-              <span class="muted tiny">Météo :</span>
-              <select id="map-weather" style="width:auto" title="Météo et heure (teinte + effets sur la carte, côté MJ et joueurs)">
-                ${Object.entries(MapView.WEATHERS).map(([k, label]) => `<option value="${k}" ${(m.weather || "jour") === k ? "selected" : ""}>${label}</option>`).join("")}
-              </select>
-              <span class="muted tiny">Fond :</span>
-              <select id="map-bg" style="width:auto" title="Illustration de fond sous la grille (visible MJ + joueurs)">
-                <option value="">— Aucun —</option>
-                ${MapView.MAP_BGS.map(b => `<option value="${b.key}" ${m.bg === b.key ? "selected" : ""}>${esc(b.name)}</option>`).join("")}
-                <option value="__custom" ${m.bgUrl ? "selected" : ""}>🖼️ Mon image…</option>
-              </select>
+          <div class="map-settings" style="margin-bottom:.6rem">
+            <div class="row" style="gap:.4rem">
+              <label class="field"><span>Thème</span>
+                <select id="map-theme">
+                  ${Object.entries(MapView.THEMES).map(([k, t]) => `<option value="${k}" ${m.theme === k ? "selected" : ""}>${t.name}</option>`).join("")}
+                </select>
+              </label>
+              <label class="field"><span>Météo</span>
+                <select id="map-weather" title="Météo et heure (teinte + effets sur la carte, côté MJ et joueurs)">
+                  ${Object.entries(MapView.WEATHERS).map(([k, label]) => `<option value="${k}" ${(m.weather || "jour") === k ? "selected" : ""}>${label}</option>`).join("")}
+                </select>
+              </label>
+              <label class="field"><span>Fond</span>
+                <select id="map-bg" title="Illustration de fond sous la grille (visible MJ + joueurs)">
+                  <option value="">— Aucun —</option>
+                  ${MapView.MAP_BGS.map(b => `<option value="${b.key}" ${m.bg === b.key ? "selected" : ""}>${esc(b.name)}</option>`).join("")}
+                  <option value="__custom" ${m.bgUrl ? "selected" : ""}>🖼️ Mon image…</option>
+                </select>
+              </label>
               <input type="file" id="map-bg-file" accept="image/*" hidden>
             </div>
-            <label class="row tiny muted" style="cursor:pointer">
-              <input type="checkbox" id="map-monster-hp" ${session.showMonsterHp ? "checked" : ""}>
-              PV des monstres/PNJ visibles au-dessus des jetons
-            </label>
-            <label class="row tiny muted" style="cursor:pointer">
-              <input type="checkbox" id="map-light" ${(m.light !== false) ? "checked" : ""}>
-              🕯️ Éclairage dynamique (vision des PJ)
-            </label>
+            <div class="row" style="gap:.4rem">
+              <label class="field toggle"><input type="checkbox" id="map-monster-hp" ${session.showMonsterHp ? "checked" : ""}>
+                <span>PV monstres/PNJ</span>
+              </label>
+              <label class="field toggle" title="Vision et éclairage dynamiques des PJ"><input type="checkbox" id="map-light" ${(m.light !== false) ? "checked" : ""}>
+                <span>🕯️ Éclairage</span>
+              </label>
+            </div>
           </div>
-          <div class="row" id="toolbar" style="margin-bottom:.6rem"></div>
-          <div class="row" id="token-toolbar" style="margin-bottom:.6rem">
+          <div class="toolbar" id="toolbar" style="margin-bottom:.6rem"></div>
+          <div class="toolbar" id="token-toolbar" style="margin-bottom:.6rem">
             <button class="small" id="btn-encounter" title="Génère des créatures adaptées au niveau du groupe, placées aléatoirement">🎲 Rencontre aléatoire</button>
             <button class="small" id="btn-treasure" title="Tire un trésor selon le FP et place un coffre à butin">💰 Trésor &amp; butin</button>
           </div>
@@ -364,35 +367,71 @@ const DM = (() => {
     });
   }
 
+  const TOOL_DEFS = [
+    ["Outils", [
+      ["select", "\u270b", "S\u00e9lection / d\u00e9placer (\u00c9chap pour revenir)"],
+      ["ping", "\ud83d\udccd", "Ping (signaler un point aux joueurs)"],
+      ["ruler", "\ud83d\udccf", "Mesure de distance"],
+      ["gabarit", "\ud83c\udf00", "Gabarit de sort (zone d'effet)"],
+      ["zone", "\ud83c\udfaf", "Zone de rencontre (dessiner un d\u00e9clencheur)"],
+    ]],
+    ["Terrain", [
+      ["wall", "\ud83e\uddf1", "Mur (bloque la vision)"],
+      ["floor", "\ud83d\udfeb", "Sol"],
+      ["water", "\ud83c\udf0a", "Eau"],
+      ["difficult", "\ud83c\udf3f", "Terrain difficile"],
+      ["door", "\ud83d\udeaa", "Porte (clic pour ouvrir/fermer)"],
+      ["pit", "\ud83d\udd73\ufe0f", "Fosse"],
+      ["lava", "\ud83c\udf0b", "Lave"],
+      ["arbre", "\ud83c\udf33", "Arbre"],
+      ["rocher", "\ud83e\udea8", "Rocher"],
+      ["escaliers", "\ud83e\ude9c", "Escaliers"],
+      ["erase", "\ud83e\uddf9", "Gomme"],
+    ]],
+    ["Brouillard", [
+      ["fog", "\ud83c\udf2b\ufe0f", "Peindre le brouillard"],
+      ["unfog", "\ud83d\udca1", "R\u00e9v\u00e9ler"],
+    ]],
+  ];
+  const TOOL_NAMES = {};
+  TOOL_DEFS.forEach(([, items]) => items.forEach(([id, , lab]) => { TOOL_NAMES[id] = lab; }));
+
   function renderToolbar() {
     const tb = container.querySelector("#toolbar");
-    const tools = [
-      ["select", "🖐️ Select"], ["ping", "📍 Ping"], ["ruler", "📏 Mesure"], ["gabarit", "🎯 Gabarit"], ["zone", "🎯 Zone"], ["wall", "🧱 Mur"], ["floor", "⬜ Sol"], ["water", "🌊 Eau"],
-      ["difficult", "🌿 Difficile"], ["door", "🚪 Porte"], ["pit", "🕳️ Fosse"], ["lava", "🌋 Lave"],
-      ["arbre", "🌳 Arbre"], ["rocher", "🪨 Rocher"], ["escaliers", "🪜 Escaliers"],
-      ["erase", "🧹 Effacer"], ["fog", "🌫️ Brouillard"], ["unfog", "💡 Révéler"],
-    ];
-    tb.innerHTML = tools.map(([id, label]) =>
-      `<button class="small tool-btn ${st.tool === id ? "active" : ""}" data-tool="${id}">${label}</button>`).join("") +
-      `<select id="brush-size" style="width:auto" title="Taille du pinceau (terrain, gomme, brouillard)">
-        <option value="1">Pinceau 1 case</option>
-        <option value="2">Pinceau 3×3</option>
-        <option value="3">Pinceau 5×5</option>
-      </select>` +
-      `<select id="template-shape" style="width:auto" title="Forme du gabarit de sort (zone d'effet 5e)">
-        <option value="cercle:1">Cercle 3 m (r. 2 cases)</option>
-        <option value="cercle:2">Cercle 6 m (r. 4 cases)</option>
-        <option value="cercle:3">Cercle 9 m (r. 6 cases)</option>
-        <option value="cone:2">Cône 3 m</option>
-        <option value="cone:4">Cône 6 m</option>
-        <option value="cone:6">Cône 9 m</option>
-        <option value="ligne:2">Ligne 3 m</option>
-        <option value="ligne:4">Ligne 6 m</option>
-        <option value="ligne:6">Ligne 9 m</option>
-      </select>` +
-      `<button class="small" id="btn-undo" title="Annuler la dernière retouche (Ctrl+Z)">↩️ Annuler</button>` +
-      `<button class="small" id="btn-clear-fog" title="Supprimer tout le brouillard">👁️ Tout révéler</button>` +
-      `<button class="small" id="btn-zones" title="Gérer les zones de déclenchement de rencontre">🎯 Zones (${((map() && map().zones) || []).length})</button>`;
+    tb.innerHTML =
+      TOOL_DEFS.map(([label, items]) =>
+        `<div class="tool-group">
+          <span class="tool-group-label">${label}</span>
+          ${items.map(([id, ic, lab]) =>
+            `<button class="tool-btn ${st.tool === id ? "active" : ""}" data-tool="${id}" title="${lab}" aria-label="${lab}">${ic}</button>`).join("")}
+        </div>`).join("") +
+      `<div class="tool-sep"></div>
+      <div class="tool-group">
+        <span class="tool-group-label">R\u00e9glages</span>
+        <select id="brush-size" class="mini-sel" title="Taille du pinceau (terrain, gomme, brouillard)">
+          <option value="1">1 case</option>
+          <option value="2">3\u00d73</option>
+          <option value="3">5\u00d75</option>
+        </select>
+        <select id="template-shape" class="mini-sel" title="Forme du gabarit de sort (zone d'effet 5e)">
+          <option value="cercle:1">Cercle 3 m</option>
+          <option value="cercle:2">Cercle 6 m</option>
+          <option value="cercle:3">Cercle 9 m</option>
+          <option value="cone:2">C\u00f4ne 3 m</option>
+          <option value="cone:4">C\u00f4ne 6 m</option>
+          <option value="cone:6">C\u00f4ne 9 m</option>
+          <option value="ligne:2">Ligne 3 m</option>
+          <option value="ligne:4">Ligne 6 m</option>
+          <option value="ligne:6">Ligne 9 m</option>
+        </select>
+      </div>
+      <div class="tool-sep"></div>
+      <div class="tool-group">
+        <button class="small" id="btn-undo" title="Annuler la derni\u00e8re retouche (Ctrl+Z)">\u21a9\ufe0f Annuler</button>
+        <button class="small" id="btn-clear-fog" title="Supprimer tout le brouillard">\ud83d\udc41\ufe0f Tout r\u00e9v\u00e9ler</button>
+        <button class="small" id="btn-zones" title="G\u00e9rer les zones de d\u00e9clenchement de rencontre">\ud83c\udfaf Zones (${((map() && map().zones) || []).length})</button>
+        <span class="tool-current" id="tool-current">${esc(TOOL_NAMES[st.tool] || "S\u00e9lection")}</span>
+      </div>`;
     const bs = tb.querySelector("#brush-size");
     bs.value = String(st.brush);
     bs.addEventListener("change", () => { st.brush = +bs.value || 1; });
@@ -544,6 +583,8 @@ const DM = (() => {
 
   function updateCursor() {
     if (els.wrap) els.wrap.style.cursor = (st.tool !== "select" || st.pending) ? "crosshair" : "default";
+    const tc = container && container.querySelector("#tool-current");
+    if (tc) tc.textContent = TOOL_NAMES[st.tool] || "Sélection";
   }
 
   function cancelPending(notify) {
@@ -582,16 +623,21 @@ const DM = (() => {
   function renderTokenToolbar() {
     const tb = container.querySelector("#token-toolbar");
     tb.innerHTML = `
-      <span class="muted tiny">Jetons :</span>
-      <button class="small" id="btn-place-custom">➕ Jeton personnalisé</button>
+      <div class="tool-group">
+        <span class="tool-group-label">Jetons</span>
+        <button class="small" id="btn-place-custom">➕ Jeton personnalisé</button>
       <button class="small" id="btn-place-prop">🌳 Décor &amp; obstacles</button>
       <button class="small" id="btn-encounter" title="Génère des créatures adaptées au niveau du groupe, placées aléatoirement">🎲 Rencontre</button>
       <button class="small" id="btn-treasure" title="Tire un trésor selon le FP et place un coffre à butin">💰 Trésor</button>
+      </div>
+      <div class="tool-group">
+        <span class="tool-group-label">Personnage</span>
       <select id="quick-pc" style="width:auto">
         <option value="">— Placer un personnage —</option>
         ${session.characters.map(pc => `<option value="${pc.id}">${esc(pc.name)}</option>`).join("")}
       </select>
       <span class="muted tiny" id="pending-label"></span>
+      </div>
     `;
     tb.querySelector("#btn-place-custom").addEventListener("click", openCustomTokenModal);
     tb.querySelector("#btn-place-prop").addEventListener("click", openPropsModal);

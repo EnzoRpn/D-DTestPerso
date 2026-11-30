@@ -156,6 +156,16 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 | 5 | **Nouvelle bannière d'accueil** (table du MJ, bougies, parchemin, dés) | Page d'accueil |
 | 6 | **Direction artistique « Grand Grimoire »** : typographie small-caps, titres dorés en dégradé, panneaux à liseré intérieur, boutons or en relief, onglets segmentés, modales ornées, bulles de chat, frise de chronique, journal de dés stylé, scrollbars et toasts à thème | Partout |
 
+## Nouveautés v10.1 — atelier de carte refondu
+
+| # | Amélioration | Où |
+|---|---|---|
+| 1 | **Barre d'outils en groupes** (Outils / Terrain / Brouillard / Réglages / Jetons / Personnage) : boutons-icônes compacts avec infobulles descriptives, séparateurs, état actif doré lumineux | Éditeur de carte MJ |
+| 2 | **Indicateur d'outil courant** : le nom de l'outil actif s'affiche toujours dans la barre (plus de doute sur ce qui est sélectionné) | Éditeur de carte MJ |
+| 3 | **Réglages de carte en champ-pills** : Thème / Météo / Fond et les options PV & éclairage regroupés dans des capsules élégantes | Éditeur de carte MJ |
+| 4 | **Barre de table joueur harmonisée** : Ping / Vocal / Recentrer regroupés dans le même style de capsules | Vue carte joueur |
+| 5 | **Modales à défilement rétabli** : les grandes modales (wizard de création, etc.) défilent à nouveau verticalement | Toutes les modales |
+
 ## Nouveautés v10.0 — table vivante, immersion & installation comme une appli
 
 | Palier | Amélioration | Détail |
@@ -236,7 +246,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v10.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v10.1**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 
