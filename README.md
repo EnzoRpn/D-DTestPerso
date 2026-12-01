@@ -156,6 +156,23 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 | 5 | **Nouvelle bannière d'accueil** (table du MJ, bougies, parchemin, dés) | Page d'accueil |
 | 6 | **Direction artistique « Grand Grimoire »** : typographie small-caps, titres dorés en dégradé, panneaux à liseré intérieur, boutons or en relief, onglets segmentés, modales ornées, bulles de chat, frise de chronique, journal de dés stylé, scrollbars et toasts à thème | Partout |
 
+## Nouveautés v14.0 — Vraie table de jeu, zoom, illustrations & ambiance complète
+
+| # | Amélioration | Où |
+|---|---|---|
+| 1 | **Zoom / dézoom de la carte** (+ / − / reset, 22 → 56 px par case) et **grandes cartes 96×72 cases** (au lieu de 80×60) | Carte MJ & joueur |
+| 2 | **Cadre de table en bois** autour de la carte, fond bois texturé et panneaux parchemin | Partout |
+| 3 | **Icônes gravées** (SVG game-icons) dans tous les onglets MJ et joueur | Onglets |
+| 4 | **Écran titre animé** (bougies scintillantes, dragon, barre de chargement) et **carte de campagne** à l'entrée d'une table | Splash + tables |
+| 5 | **Polices décoratives** : Cinzel (titres) et IM Fell English (récits, italique) | Partout |
+| 6 | **Cartes visuelles races & classes** à la création de personnage (grilles cliquables au lieu des menus déroulants) | Assistant de création |
+| 7 | **Illustration du monstre** dans l'inspecteur de jeton MJ | Inspecteur |
+| 8 | **Aura PV bas** : anneau rouge pulsant sur les jetons ≤ 30 % de PV | Carte MJ & joueur |
+| 9 | **+4 musiques longues** : Taverne, Poursuite, Cérémonie, Mélancolie (10 pistes au total) | Onglet Musique |
+| 10 | **+4 ambiances** : Village, Temple, Marais, Feu de camp (9 ambiances) + noms français affichés | Inspecteur |
+| 11 | **+4 effets sonores** : cor de guerre, cloche, parchemin, pas de géant | Panneau sons MJ |
+| 12 | **Préchargement intelligent** des assets (portraits, textures, musique de combat) au démarrage | PWA |
+
 ## Nouveautés v13.0 — HD, animations, outils MJ avancés & confort de jeu
 
 | # | Amélioration | Où |
@@ -288,7 +305,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v13.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v14.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

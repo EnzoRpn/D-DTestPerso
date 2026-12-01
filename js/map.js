@@ -2,7 +2,8 @@
 "use strict";
 
 const MapView = (() => {
-  const CELL = 34;
+  let CELL = 34;
+  const ZOOM_MIN = 22, ZOOM_MAX = 56, ZOOM_STEP = 6;
   const PING_MS = 10000;
 
   /* Thèmes visuels des cartes (textures procédurales) */
@@ -463,7 +464,7 @@ const MapView = (() => {
         + (tk.maxHp && tk.hp <= 0 ? " dead" : "")
         + (opts.selectedId === tk.id ? " selected" : "")
         + (opts.turnTokenId === tk.id ? " turn-token" : "")
-        + (opts.spawnId === tk.id ? " token-spawn" : "");
+        + (opts.spawnId === tk.id ? " token-spawn" : "") + (tk.maxHp && tk.hp > 0 && tk.hp / tk.maxHp <= .3 ? " low-hp" : "");
       el.style.width = size + "px";
       el.style.height = size + "px";
       el.style.left = (tk.x * CELL) + "px";
@@ -554,6 +555,10 @@ const MapView = (() => {
       }
     }
   }
+
+  function zoomIn() { CELL = Math.min(ZOOM_MAX, CELL + ZOOM_STEP); return CELL; }
+  function zoomOut() { CELL = Math.max(ZOOM_MIN, CELL - ZOOM_STEP); return CELL; }
+  function zoomReset() { CELL = 34; return CELL; }
 
   function pixelToCell(evt, rect) {
     return {
@@ -796,5 +801,5 @@ const MapView = (() => {
 
   function setBgReadyCallback(fn) { onBgReady = fn; }
 
-  return { CELL, PING_MS, THEMES, WEATHERS, MAP_BGS, theme, cellKey, hash2, drawTerrain, drawFogLayer, renderTokens, shouldShowHp, addPing, renderPings, pixelToCell, setTextureReadyCallback, setBgReadyCallback, showDamage, hitFlash, renderWeather, computeVision, renderLighting, updateToken, drawTerrainCells, tokenVisionRadius, drawZones, setPingNotifyCallback, pingColor, lineIsClear, LOS_BLOCKERS };
+  return { get CELL() { return CELL; }, ZOOM_MIN, ZOOM_MAX, zoomIn, zoomOut, zoomReset, PING_MS, THEMES, WEATHERS, MAP_BGS, theme, cellKey, hash2, drawTerrain, drawFogLayer, renderTokens, shouldShowHp, addPing, renderPings, pixelToCell, setTextureReadyCallback, setBgReadyCallback, showDamage, hitFlash, renderWeather, computeVision, renderLighting, updateToken, drawTerrainCells, tokenVisionRadius, drawZones, setPingNotifyCallback, pingColor, lineIsClear, LOS_BLOCKERS };
 })();

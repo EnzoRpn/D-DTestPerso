@@ -111,9 +111,13 @@ window.showDice3D = function (roll) {
     if (parts[0] === "dm" && parts[1]) {
       nav.innerHTML = `<a class="btn small ghost" href="#/">🏠 Accueil</a>`;
       DM.mount(app(), parts[1], parts[2]);
+      const sess = Store.getSession(parts[1]);
+      if (sess && !parts[2]) showTitleCard(sess);
     } else if (parts[0] === "player" && parts[1]) {
       nav.innerHTML = `<a class="btn small ghost" href="#/">🏠 Accueil</a>`;
       Player.mount(app(), parts[1], { charId: parts[2], tab: parts[3] });
+      const sess2 = Store.getSession(parts[1]);
+      if (sess2 && !parts[2]) showTitleCard(sess2);
     } else {
       nav.innerHTML = "";
       document.getElementById("topbar-session").innerHTML = "";
@@ -198,7 +202,7 @@ window.showDice3D = function (roll) {
         <div id="backups-list"></div>
       </div>
       <div class="app-footer">
-        🐉 Griffes &amp; Sortilèges — v13.0 · Icônes de jeu par
+        🐉 Griffes &amp; Sortilèges — v14.0 · Icônes de jeu par
         <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0) ·
         Illustrations générées par IA · Règles inspirées du SRD 5.1 (CC BY 4.0) ·
         <span id="sync-indicator" title="Lancez « node server.js » pour synchroniser plusieurs appareils en temps réel">📱 Multi-appareils : inactif</span>
@@ -369,9 +373,75 @@ window.showDice3D = function (roll) {
     if (el) el.textContent = "📱 Multi-appareils : actif";
   });
 
+  /* ===== v14.0 — écran titre animé + carte de campagne + icônes d'onglets ===== */
+  const shownTitles = new Set();
+  function hideSplash() {
+    const sp = document.getElementById("splash");
+    if (!sp) return;
+    sp.classList.add("gone");
+    setTimeout(() => { try { sp.remove(); } catch (e) {} }, 700);
+  }
+  function showTitleCard(session) {
+    if (!session || shownTitles.has(session.id)) return;
+    shownTitles.add(session.id);
+    const el = document.createElement("div");
+    el.className = "titlecard";
+    const tag = (session.notes || "").split(/[.!?\n]/)[0].trim();
+    el.innerHTML = `
+      <div class="titlecard-inner">
+        <div class="titlecard-orn">❦</div>
+        <h2>${esc(session.name)}</h2>
+        ${tag ? `<p class="fell">${esc(tag.length > 140 ? tag.slice(0, 140) + "…" : tag)}</p>` : ""}
+        <div class="titlecard-enter">— Entrer à la table —</div>
+      </div>`;
+    document.body.appendChild(el);
+    const close = () => { try { el.classList.add("gone"); setTimeout(() => { try { el.remove(); } catch (e) {} }, 600); } catch (e) {} };
+    el.addEventListener("click", close);
+    setTimeout(close, 2600);
+  }
+  function applyTabIcons() {
+    if (typeof window.UIIcons !== "object") return;
+    document.querySelectorAll(".sheet-tabs button[data-tab]").forEach(b => {
+      if (b.querySelector("svg")) return;
+      const k = b.dataset.tab;
+      if (UIIcons.has(k)) b.insertAdjacentHTML("afterbegin", UIIcons.get(k));
+    });
+  }
+  let tabIconsPending = false;
+  function scheduleTabIcons() {
+    if (tabIconsPending) return;
+    tabIconsPending = true;
+    setTimeout(() => { tabIconsPending = false; try { applyTabIcons(); } catch (e) {} }, 60);
+  }
+  function prefetchAssets() {
+    const load = () => {
+      try {
+        if (typeof PRESET_MONSTERS === "object" && typeof hasMonsterPortrait === "function") {
+          PRESET_MONSTERS.forEach(m => {
+            if (!hasMonsterPortrait(m.id)) return;
+            const im = new Image();
+            im.src = "assets/monsters/" + m.id + ".jpg";
+          });
+        }
+        ["assets/textures/parch.jpg", "assets/textures/wood.jpg", "assets/audio/music-combat.wav"].forEach(u => {
+          const im = new Image(); im.src = u;
+        });
+      } catch (e) {}
+    };
+    if (typeof requestIdleCallback === "function") requestIdleCallback(load, { timeout: 4000 });
+    else setTimeout(load, 2500);
+  }
+  prefetchAssets();
+  setTimeout(hideSplash, 350);
   document.getElementById("brand").addEventListener("click", () => { location.hash = "#/"; });
   window.addEventListener("hashchange", route);
   window.addEventListener("DOMContentLoaded", route);
+  if (typeof MutationObserver === "function") {
+    const mo = new MutationObserver(scheduleTabIcons);
+    const target = document.getElementById("app") || document.body;
+    mo.observe(target, { childList: true, subtree: true });
+    setTimeout(applyTabIcons, 120);
+  }
   window.addEventListener("auth-changed", () => {
     Auth.renderWidget();
     if (!location.hash.startsWith("#/dm/") && !location.hash.startsWith("#/player/")) route();

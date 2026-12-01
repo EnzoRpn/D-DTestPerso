@@ -86,6 +86,17 @@ const Player = (() => {
     return pc;
   }
 
+  const RACE_GLYPHS = {
+    "Humain": "🧑", "Elfe": "🧝", "Nain": "🧔", "Halfelin": "🍀",
+    "Drakéide": "🐉", "Gnome": "⚙️", "Demi-elfe": "🌓", "Demi-orc": "🪓",
+    "Tieffelin": "😈", "Orc": "🧌", "Aarakocra": "🪶", "Goliath": "🗿", "Tabaxi": "🐈",
+  };
+  const CLASS_GLYPHS = {
+    "Barbare": "🪓", "Barde": "🎻", "Druide": "🌿", "Ensorceleur": "✨",
+    "Guerrier": "⚔️", "Invocateur": "🐉", "Magicien": "📖", "Moine": "👊",
+    "Paladin": "🛡️", "Rôdeur": "🏹", "Roublard": "🗡️", "Occultiste": "🔮", "Clerc": "🙏",
+  };
+
   /* ===== Assistant de création de personnage (4 étapes) ===== */
   function openCharacterWizard(done) {
     const pc = createCharacter();
@@ -106,8 +117,18 @@ const Player = (() => {
           <div class="grid-2">
             <div class="field"><label>Nom du héros</label><input id="wz-name" value="${esc(pc.name)}"></div>
             <div class="field"><label>Niveau</label><input id="wz-level" type="number" min="1" max="20" value="${pc.level}"></div>
-            <div class="field"><label>Race</label><select id="wz-race">${RACES.map(r => `<option ${r === pc.race ? "selected" : ""}>${r}</option>`).join("")}</select></div>
-            <div class="field"><label>Classe</label><select id="wz-class">${CLASSES.map(r => `<option ${r === pc.className ? "selected" : ""}>${r}</option>`).join("")}</select></div>
+            <div class="field" style="grid-column:1/-1"><label>Race</label>
+              <div class="pick-grid" id="wz-race-grid">
+                ${RACES.map(r => `<button type="button" class="pick-card ${r === pc.race ? "active" : ""}" data-race="${esc(r)}" title="${esc(r)}"><span class="pick-glyph">${RACE_GLYPHS[r] || "🧝"}</span><span class="pick-name">${esc(r)}</span></button>`).join("")}
+              </div>
+              <input type="hidden" id="wz-race" value="${esc(pc.race)}">
+            </div>
+            <div class="field" style="grid-column:1/-1"><label>Classe</label>
+              <div class="pick-grid" id="wz-class-grid">
+                ${CLASSES.map(r => `<button type="button" class="pick-card ${r === pc.className ? "active" : ""}" data-class="${esc(r)}" title="${esc(r)}"><span class="pick-glyph">${CLASS_GLYPHS[r] || "⚔️"}</span><span class="pick-name">${esc(r)}</span></button>`).join("")}
+              </div>
+              <input type="hidden" id="wz-class" value="${esc(pc.className)}">
+            </div>
             <div class="field"><label>Historique</label><input id="wz-bg" placeholder="Ex : Soldat, Sage…" value="${esc(pc.background)}"></div>
             <div class="field"><label>Icône</label>${iconPickerHTML("wz-icon", iconGlyph(pc.icon, "🧙") || "🧙")}</div>
             <div class="field" style="grid-column:1/-1"><label>Portrait personnalisé (facultatif — recadré en carré)</label><input type="file" id="wz-portrait" accept="image/*"></div>
@@ -199,6 +220,18 @@ const Player = (() => {
           renderStep();
           toast(`Pré-tiré « ${p.name} » chargé — étape suivante ou Créer directement`);
         }));
+        const bindPick = (gridSel, inputSel, attr) => {
+          const grid = backdrop.querySelector(gridSel);
+          if (!grid) return;
+          grid.querySelectorAll(".pick-card").forEach(card => card.addEventListener("click", () => {
+            grid.querySelectorAll(".pick-card").forEach(c => c.classList.remove("active"));
+            card.classList.add("active");
+            backdrop.querySelector(inputSel).value = card.dataset[attr];
+            if (window.Sound) Sound.page();
+          }));
+        };
+        bindPick("#wz-race-grid", "#wz-race", "race");
+        bindPick("#wz-class-grid", "#wz-class", "class");
       }
       if (step === 2) {
         backdrop.querySelector("#wz-roll").addEventListener("click", () => {
@@ -378,7 +411,7 @@ ${listIconHTML(pc, "🧝")}
         </div>
       </div>
       <div class="sheet-tabs" id="pl-tabs">
-        ${tabs.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "active" : ""}">${label}</button>`).join("")}
+        ${tabs.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "active" : ""}">${(window.UIIcons && UIIcons.has(id) ? UIIcons.get(id) + " " : "") + label}</button>`).join("")}
       </div>
       <div id="pl-content"></div>
     `;
@@ -708,7 +741,15 @@ ${listIconHTML(pc, "🧝")}
           </div>
           <span class="tool-current" id="pl-ping-hint">${pingMode ? "Cliquez sur la carte pour placer un ping…" : ""}</span>
         </div>
+        <div class="map-frame">
         ${!hasMe ? `<div class="turn-banner mine" style="margin-bottom:.6rem">🧝 Votre jeton n'est pas encore sur cette carte. <button class="small primary" id="pl-place-me">Placer mon jeton</button></div>` : ""}
+        <div class="zoom-ctl">
+          <button data-zoom="out" title="Dézoomer la carte">−</button>
+          <span id="pl-zoom-val" title="Taille d'une case en pixels">${MapView.CELL}</span>
+          <button data-zoom="in" title="Zoomer la carte">+</button>
+          <button data-zoom="reset" title="Taille normale">⟲</button>
+        </div>
+        </div>
         <div class="map-wrap" id="pl-map-wrap">
           <div id="pl-map-stage" style="position:relative;pointer-events:none">
             <canvas id="pl-map-canvas"></canvas>
@@ -782,6 +823,17 @@ ${listIconHTML(pc, "🧝")}
       content.querySelector("#pl-ping-toggle").classList.toggle("tool-btn", true);
       content.querySelector("#pl-ping-toggle").classList.toggle("active", pingMode);
     });
+    const zoomCtl = content.querySelector(".zoom-ctl");
+    if (zoomCtl) {
+      const applyZoom = () => {
+        renderMap(content, pc);
+        const v = content.querySelector("#pl-zoom-val");
+        if (v) v.textContent = String(MapView.CELL);
+      };
+      zoomCtl.querySelector('[data-zoom="in"]').addEventListener("click", () => { MapView.zoomIn(); applyZoom(); });
+      zoomCtl.querySelector('[data-zoom="out"]').addEventListener("click", () => { MapView.zoomOut(); applyZoom(); });
+      zoomCtl.querySelector('[data-zoom="reset"]').addEventListener("click", () => { MapView.zoomReset(); applyZoom(); });
+    }
     const placeBtn = content.querySelector("#pl-place-me");
     if (placeBtn) placeBtn.addEventListener("click", () => placeMyToken(m, pc, content));
     const dashBtn = content.querySelector("#pl-dash");

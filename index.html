@@ -6,8 +6,20 @@
 <title>Griffes &amp; Sortilèges — Gestionnaire de sessions D&D</title>
 <link rel="stylesheet" href="css/styles.css">
 <link rel="icon" type="image/svg+xml" href="assets/icons/dragon.svg">
+<link rel="preload" href="assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/imfell-normal.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
+<div id="splash" aria-hidden="true">
+  <div class="splash-candle c1"></div>
+  <div class="splash-candle c2"></div>
+  <div class="splash-inner">
+    <div class="splash-dragon">🐉</div>
+    <h1 class="splash-title">Griffes &amp; Sortilèges</h1>
+    <p class="splash-sub">La table où naissent les légendes</p>
+    <div class="splash-bar"><div></div></div>
+  </div>
+</div>
 <header class="topbar">
   <div class="topbar-brand" id="brand">
     <span class="brand-icon">🐉</span>
@@ -21,7 +33,7 @@
   <button class="icon" id="btn-help" title="Aide & raccourcis" aria-label="Aide et raccourcis clavier">❓</button>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#14100c">
-  <span class="version-badge" id="app-version" title="Version de l'application — si vous ne voyez pas ce badge, vous êtes sur une ancienne copie (videz le cache avec Ctrl+F5)">v13.0</span>
+  <span class="version-badge" id="app-version" title="Version de l'application — si vous ne voyez pas ce badge, vous êtes sur une ancienne copie (videz le cache avec Ctrl+F5)">v14.0</span>
 </header>
 
 <main id="app"></main>
@@ -30,6 +42,7 @@
 
 <template id="tpl-toast"></template>
 
+<script src="js/uiicons.js"></script>
 <script src="js/data.js"></script>
 <script src="js/campaigns.js"></script>
 <script src="js/dice.js"></script>

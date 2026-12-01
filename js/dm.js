@@ -103,7 +103,7 @@ const DM = (() => {
         </div>
       </div>
       <div class="sheet-tabs" id="dm-tabs">
-        ${tabs.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "active" : ""}">${label}</button>`).join("")}
+        ${tabs.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "active" : ""}">${(window.UIIcons && UIIcons.has(id) ? UIIcons.get(id) + " " : "") + label}</button>`).join("")}
       </div>
       <div id="dm-content"></div>
     `;
@@ -213,9 +213,18 @@ const DM = (() => {
             </div>
           </div>
           <div class="toolbar" id="toolbar" style="margin-bottom:.6rem"></div>
+          <div class="map-frame">
           <div class="toolbar" id="token-toolbar" style="margin-bottom:.6rem">
             <button class="small" id="btn-encounter" title="Génère des créatures adaptées au niveau du groupe, placées aléatoirement">🎲 Rencontre aléatoire</button>
             <button class="small" id="btn-treasure" title="Tire un trésor selon le FP et place un coffre à butin">💰 Trésor &amp; butin</button>
+          </div>
+          <div class="zoom-ctl">
+            <button data-zoom="out" title="Dézoomer la carte">−</button>
+            <span id="zoom-val" title="Taille d'une case en pixels">34</span>
+            <button data-zoom="in" title="Zoomer la carte">+</button>
+            <button data-zoom="reset" title="Taille normale">⟲</button>
+            <button id="btn-fs2" title="Plein écran (mode TV)">⛶</button>
+          </div>
           </div>
           <div class="map-wrap" id="map-wrap">
             <div id="map-stage" style="position:relative;pointer-events:none">
@@ -238,6 +247,7 @@ const DM = (() => {
     renderMapsList();
     renderToolbar();
     renderTokenToolbar();
+    bindZoomCtl();
 
     els.wrap = content.querySelector("#map-wrap");
     els.canvas = content.querySelector("#map-canvas");
@@ -337,16 +347,16 @@ const DM = (() => {
       openModal("Nouvelle carte", `
         <div class="grid-3">
           <div class="field"><label>Nom</label><input id="nm-name" value="Donjon niveau 2"></div>
-          <div class="field"><label>Colonnes</label><input id="nm-cols" type="number" value="30" min="10" max="80"></div>
-          <div class="field"><label>Lignes</label><input id="nm-rows" type="number" value="20" min="10" max="60"></div>
+          <div class="field"><label>Colonnes</label><input id="nm-cols" type="number" value="30" min="10" max="96"></div>
+          <div class="field"><label>Lignes</label><input id="nm-rows" type="number" value="20" min="10" max="72"></div>
         </div>`, (modal) => {
         const ok = document.createElement("button");
         ok.className = "primary"; ok.textContent = "Créer";
         ok.addEventListener("click", () => {
           const newMap = Store.createMapObject(
             modal.querySelector("#nm-name").value,
-            Math.min(80, Math.max(10, +modal.querySelector("#nm-cols").value || 30)),
-            Math.min(60, Math.max(10, +modal.querySelector("#nm-rows").value || 20))
+            Math.min(96, Math.max(10, +modal.querySelector("#nm-cols").value || 30)),
+            Math.min(72, Math.max(10, +modal.querySelector("#nm-rows").value || 20))
           );
           session.maps.push(newMap);
           session.activeMapId = newMap.id;
@@ -371,14 +381,14 @@ const DM = (() => {
       const m = map();
       openModal("Redimensionner", `
         <div class="grid-2">
-          <div class="field"><label>Colonnes</label><input id="rz-cols" type="number" value="${m.cols}" min="10" max="80"></div>
-          <div class="field"><label>Lignes</label><input id="rz-rows" type="number" value="${m.rows}" min="10" max="60"></div>
+          <div class="field"><label>Colonnes</label><input id="rz-cols" type="number" value="${m.cols}" min="10" max="96"></div>
+          <div class="field"><label>Lignes</label><input id="rz-rows" type="number" value="${m.rows}" min="10" max="72"></div>
         </div>`, (modal) => {
         const ok = document.createElement("button");
         ok.className = "primary"; ok.textContent = "Appliquer";
         ok.addEventListener("click", () => {
-          m.cols = Math.min(80, Math.max(10, +modal.querySelector("#rz-cols").value || m.cols));
-          m.rows = Math.min(60, Math.max(10, +modal.querySelector("#rz-rows").value || m.rows));
+          m.cols = Math.min(96, Math.max(10, +modal.querySelector("#rz-cols").value || m.cols));
+          m.rows = Math.min(72, Math.max(10, +modal.querySelector("#rz-rows").value || m.rows));
           commit(); modal.closest(".modal-backdrop").remove(); render();
         });
         modal.querySelector(".modal-actions").prepend(ok);
@@ -792,6 +802,33 @@ const DM = (() => {
         });
       });
     });
+  }
+
+  function bindZoomCtl() {
+    const ctl = document.querySelector(".zoom-ctl");
+    if (!ctl) return;
+    const apply = () => {
+      try { redraw(); } catch (e) {}
+      try {
+        const m = map();
+        if (m && els.weatherLayer) MapView.renderWeather(els.weatherLayer, m);
+      } catch (e) {}
+      try {
+        const g = document.querySelector("#marquee-box");
+        if (g) g.style.display = "none";
+        if (st.marquee) st.marquee = null;
+      } catch (e) {}
+      const v = ctl.querySelector("#zoom-val");
+      if (v) v.textContent = String(MapView.CELL);
+    };
+    const bi = ctl.querySelector('[data-zoom="in"]');
+    const bo = ctl.querySelector('[data-zoom="out"]');
+    const br = ctl.querySelector('[data-zoom="reset"]');
+    if (bi) bi.addEventListener("click", () => { MapView.zoomIn(); apply(); });
+    if (bo) bo.addEventListener("click", () => { MapView.zoomOut(); apply(); });
+    if (br) br.addEventListener("click", () => { MapView.zoomReset(); apply(); });
+    const fsb = ctl.querySelector("#btn-fs2");
+    if (fsb) fsb.addEventListener("click", toggleFullscreen);
   }
 
   function toggleFullscreen() {
@@ -1387,7 +1424,10 @@ const DM = (() => {
       box.innerHTML = `<h3>Jeton</h3><div class="empty">Sélectionnez un jeton sur la carte (outil 🖐️ Select), ou tirez un rectangle pour en sélectionner plusieurs.</div>`;
       return;
     }
+    const inspHero = (tk.monsterId && typeof hasMonsterPortrait === "function" && hasMonsterPortrait(tk.monsterId))
+      ? `<img class="monster-hero insp-hero" src="assets/monsters/${esc(tk.monsterId)}.jpg" alt="${esc(tk.name)}">` : "";
     box.innerHTML = `
+      ${inspHero}
       <h3>${tokenIconHTML(tk)} ${esc(tk.name)}</h3>
       <div class="stack">
         <div class="row-between">
@@ -1876,7 +1916,11 @@ const DM = (() => {
     { id: "music-repos", name: "Repos — feu de camp", url: "assets/audio/music-repos.wav" },
     { id: "music-exploration", name: "Exploration — voix des terres", url: "assets/audio/music-exploration.wav" },
     { id: "music-boss", name: "Boss — le dernier souffle", url: "assets/audio/music-boss.wav" },
-  ];
+  ,
+    { id: "music-taverne", name: "Taverne", url: "assets/audio/music-taverne.wav" },
+    { id: "music-poursuite", name: "Poursuite", url: "assets/audio/music-poursuite.wav" },
+    { id: "music-ceremonie", name: "Cérémonie", url: "assets/audio/music-ceremonie.wav" },
+    { id: "music-melancolie", name: "Mélancolie", url: "assets/audio/music-melancolie.wav" }];
 
   function renderMusicTab(content) {
     const serverOk = window.Sync && Sync.isActive();

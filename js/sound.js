@@ -184,7 +184,68 @@ window.Sound = (function () {
       { key: "ping", label: "Ping" },
       { key: "hit", label: "Impact" },
       { key: "loot", label: "Trésor" },
+      { key: "horn", label: "Cor de guerre" },
+      { key: "bellToll", label: "Cloche" },
+      { key: "page", label: "Parchemin" },
+      { key: "bigstep", label: "Pas de géant" },
     ],
+
+    horn() {
+      try {
+        const C = window.__gsSfxCtx || (window.__gsSfxCtx = new (window.AudioContext || window.webkitAudioContext)());
+        const t = C.currentTime, o = C.createOscillator(), g = C.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(220, t);
+        o.frequency.linearRampToValueAtTime(330, t + .35);
+        g.gain.setValueAtTime(.0001, t);
+        g.gain.exponentialRampToValueAtTime(.22, t + .09);
+        g.gain.exponentialRampToValueAtTime(.001, t + .9);
+        o.connect(g).connect(C.destination); o.start(t); o.stop(t + .95);
+      } catch (e) {}
+    },
+
+    bellToll() {
+      try {
+        const C = window.__gsSfxCtx || (window.__gsSfxCtx = new (window.AudioContext || window.webkitAudioContext)());
+        const t = C.currentTime;
+        [[440, .16], [443, .1], [880, .05]].forEach(p => {
+          const o = C.createOscillator(), g = C.createGain();
+          o.type = "sine"; o.frequency.value = p[0];
+          g.gain.setValueAtTime(.0001, t);
+          g.gain.exponentialRampToValueAtTime(p[1], t + .02);
+          g.gain.exponentialRampToValueAtTime(.001, t + 1.7);
+          o.connect(g).connect(C.destination); o.start(t); o.stop(t + 1.8);
+        });
+      } catch (e) {}
+    },
+
+    page() {
+      try {
+        const C = window.__gsSfxCtx || (window.__gsSfxCtx = new (window.AudioContext || window.webkitAudioContext)());
+        const t = C.currentTime, n = Math.floor(C.sampleRate * .28);
+        const b = C.createBuffer(1, n, C.sampleRate);
+        const d = b.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / n);
+        const src = C.createBufferSource(); src.buffer = b;
+        const f = C.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 3200; f.Q.value = .8;
+        const g = C.createGain(); g.gain.value = .18;
+        src.connect(f).connect(g).connect(C.destination); src.start(t);
+      } catch (e) {}
+    },
+
+    bigstep() {
+      try {
+        const C = window.__gsSfxCtx || (window.__gsSfxCtx = new (window.AudioContext || window.webkitAudioContext)());
+        const t = C.currentTime, o = C.createOscillator(), g = C.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(70, t);
+        o.frequency.exponentialRampToValueAtTime(38, t + .28);
+        g.gain.setValueAtTime(.0001, t);
+        g.gain.exponentialRampToValueAtTime(.3, t + .03);
+        g.gain.exponentialRampToValueAtTime(.001, t + .45);
+        o.connect(g).connect(C.destination); o.start(t); o.stop(t + .5);
+      } catch (e) {}
+    },
 
     play(key) {
       if (typeof this[key] === "function") {
@@ -199,6 +260,14 @@ window.Sound = (function () {
       plaine:  "assets/audio/amb-plaine.wav",
       desert:  "assets/audio/amb-desert.wav",
       neige:   "assets/audio/amb-neige.wav",
+          village: "assets/audio/amb-village.wav",
+      temple:  "assets/audio/amb-temple.wav",
+      marais:  "assets/audio/amb-marais.wav",
+      feu:     "assets/audio/amb-feu.wav",
+    },
+    AMBIENCE_NAMES: {
+      donjon: "Donjon", caverne: "Caverne", plaine: "Plaine", desert: "Désert", neige: "Neige",
+      village: "Village (brouhaha)", temple: "Temple (chœur)", marais: "Marais", feu: "Feu de camp",
     },
     WEATHER_FILES: {
       pluie: "assets/audio/amb-pluie.wav",
