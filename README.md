@@ -156,6 +156,10 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 | 5 | **Nouvelle bannière d'accueil** (table du MJ, bougies, parchemin, dés) | Page d'accueil |
 | 6 | **Direction artistique « Grand Grimoire »** : typographie small-caps, titres dorés en dégradé, panneaux à liseré intérieur, boutons or en relief, onglets segmentés, modales ornées, bulles de chat, frise de chronique, journal de dés stylé, scrollbars et toasts à thème | Partout |
 
+## Documentation
+
+**[Télécharger le tutoriel complet (PDF, 20 pages)](docs/TUTORIEL-Griffes-et-Sortileges-v14.pdf)** — guide détaillé côté Maître du Jeu et côté joueurs : installation, mises à jour, accès distant (Cloudflare), création de personnage, atelier de carte, combat, musiques & ambiances, dépannage.
+
 ## Nouveautés v14.0 — Vraie table de jeu, zoom, illustrations & ambiance complète
 
 | # | Amélioration | Où |
