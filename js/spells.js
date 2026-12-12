@@ -281,7 +281,7 @@ const SpellLibrary = (() => {
         if (cb && !m.querySelector("#grim-add")) {
           const ok = document.createElement("button");
           ok.className = "primary"; ok.id = "grim-add"; ok.textContent = "Ajouter";
-          ok.addEventListener("click", () => { cb(sp); m.closest(".modal-backdrop").remove(); });
+          ok.addEventListener("click", () => { cb(sp); const bd = m.closest(".modal-backdrop"); if (bd && bd.__gsClose) bd.__gsClose(); else if (bd) bd.remove(); });
           m.querySelector(".modal-actions").prepend(ok);
         }
       });

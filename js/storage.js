@@ -262,10 +262,26 @@ function toast(msg, type) {
 function openModal(title, contentHTML, onMount) {
   const backdrop = document.createElement("div");
   backdrop.className = "modal-backdrop";
-  backdrop.innerHTML = `<div class="modal"><h2>${title}</h2><div class="modal-body">${contentHTML}</div><div class="modal-actions"><button class="ghost" data-close>Annuler</button></div></div>`;
+  const plainTitle = String(title).replace(/<[^>]*>/g, "").replace(/&[a-z]+;/gi, " ").replace(/[<>&"]/g, "").trim() || "Fen\u00eatre";
+  backdrop.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${plainTitle}"><h2>${title}</h2><div class="modal-body">${contentHTML}</div><div class="modal-actions"><button class="ghost" data-close>Annuler</button></div></div>`;
+  const prevFocus = document.activeElement;
+  const close = () => {
+    document.removeEventListener("keydown", onKey, true);
+    backdrop.remove();
+    if (prevFocus && prevFocus.isConnected) { try { prevFocus.focus(); } catch (e) { /* ignore */ } }
+  };
+  const onKey = e => {
+    if (!backdrop.isConnected) { document.removeEventListener("keydown", onKey, true); return; }
+    if (e.key !== "Escape") return;
+    const stack = document.querySelectorAll(".modal-backdrop");
+    if (stack[stack.length - 1] === backdrop) { e.stopPropagation(); close(); }
+  };
+  backdrop.__gsClose = close;
+  document.addEventListener("keydown", onKey, true);
+  backdrop.addEventListener("click", e => { if (e.target === backdrop) close(); });
+  backdrop.querySelector("[data-close]").addEventListener("click", close);
   document.body.appendChild(backdrop);
-  backdrop.addEventListener("click", e => { if (e.target === backdrop) backdrop.remove(); });
-  backdrop.querySelector("[data-close]").addEventListener("click", () => backdrop.remove());
+  try { backdrop.querySelector("[data-close]").focus(); } catch (e) { /* ignore */ }
   if (onMount) onMount(backdrop.querySelector(".modal"), backdrop);
   return backdrop;
 }

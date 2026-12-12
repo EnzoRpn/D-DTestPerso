@@ -160,6 +160,15 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 
 **[Télécharger le tutoriel complet (PDF, 20 pages)](docs/TUTORIEL-Griffes-et-Sortileges-v14.pdf)** — guide détaillé côté Maître du Jeu et côté joueurs : installation, mises à jour, accès distant (Cloudflare), création de personnage, atelier de carte, combat, musiques & ambiances, dépannage.
 
+## Nouveautés v15.1 — Passe design & accessibilité
+
+| Amélioration | Détail |
+|---|---|
+| Accessibilité clavier | Fermeture de toutes les fenêtres avec **Échap**, focus donné au bouton *Annuler* à l'ouverture puis restitué à la fermeture, dialogues annoncés aux lecteurs d'écran (`role="dialog"`, `aria-modal`) |
+| Confort mobile | Re-passage complet à 320 px : barre supérieure qui se replie, onglets rangés sur plusieurs lignes, marges et grilles resserrées — plus de défilement horizontal |
+| Cibles tactiles | Emplacements de sorts cliquables élargis (zone tactile ≥ 24 px), boutons compacts rehaussés — conformes WCAG 2.5.8 |
+| Finitions | Sélection de texte dorée, titres équilibrés, barres de défilement thémées sous Firefox, couronne dorée au focus des fenêtres |
+
 ## Nouveautés v15.0 — Le Grimoire & l'Atelier du MJ
 
 | Fonction | Description | Où |
@@ -318,7 +327,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v15.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v15.1**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 
