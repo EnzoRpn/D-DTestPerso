@@ -466,6 +466,7 @@ ${listIconHTML(pc, "🧝")}
             <div class="card"><div class="tiny muted">Bourse</div><strong>${pc.money.po} po</strong> <span class="muted tiny">· ${pc.money.pp} pp · ${pc.money.pc} pc</span></div>
             <div class="card"><div class="tiny muted">État</div><strong>${pc.hpCurrent <= 0 ? "☠️ À 0 PV" : "🩺 Stable"}</strong></div>
           </div>
+          <div class="card mt" id="slots-card">${slotsCardHTML(pc)}</div>
           <div class="card mt" id="fx-card">
             <div class="tiny muted">✨ Effets actifs <span class="muted tiny">(décomptés à chaque round par le MJ)</span></div>
             <div id="fx-list" class="mt"></div>
@@ -561,8 +562,10 @@ ${listIconHTML(pc, "🧝")}
       pc.hpCurrent = Math.min(pc.hpMax, pc.hpCurrent + 1);
       syncHpToCombat(pc); Store.save(); renderMain();
     });
+    bindSlotsCard(content, pc);
     content.querySelector("#pc-rest-short").addEventListener("click", () => {
       pc.effects = pc.effects || [];
+      if (window.SpellLibrary && SpellLibrary.casterType(pc.className) === "pact") { pc.slotUsed = {}; }
       const heal = Math.min(pc.hpMax - pc.hpCurrent, Dice.roll((pc.level || 1) + "d8").total);
       pc.hpCurrent += heal;
       session.chronicle = session.chronicle || [];
@@ -574,6 +577,7 @@ ${listIconHTML(pc, "🧝")}
     });
     content.querySelector("#pc-rest-long").addEventListener("click", () => {
       pc.effects = [];
+      pc.slotUsed = {};
       const healed = pc.hpMax - pc.hpCurrent;
       pc.hpCurrent = pc.hpMax; pc.hpTemp = 0;
       session.chronicle = session.chronicle || [];
@@ -1585,6 +1589,43 @@ ${listIconHTML(c, "👤")}
     });
   }
 
+  /* ---------- v15 : Emplacements de sorts (PHB) ---------- */
+  function slotsForPc(pc) {
+    return window.SpellLibrary ? SpellLibrary.slotsFor(pc.className, pc.level || 1) : [];
+  }
+  function slotsCardHTML(pc) {
+    const rows = slotsForPc(pc);
+    if (!rows.length) return "";
+    pc.slotUsed = pc.slotUsed || {};
+    const used = pc.slotUsed;
+    return `
+      <div class="tiny muted">✨ Emplacements de sorts <span class="muted tiny">(cliquez pour dépenser / restaurer)</span></div>
+      ${rows.map(r => {
+        const u = Math.min(used[r.level] || 0, r.max);
+        return `<div class="row" style="gap:.35rem;align-items:center;margin:.25rem 0">
+          <span class="tiny" style="width:46px">Niv ${r.level}</span>
+          ${Array.from({ length: r.max }, (_, i) => `<button class="slot-dot ${i < u ? "used" : ""}" data-slot-lvl="${r.level}" data-slot-i="${i}" title="${i < u ? "Dépensé — cliquez pour restaurer" : "Disponible — cliquez pour dépenser"}"></button>`).join("")}
+          <span class="tiny muted">${r.max - u}/${r.max}</span>
+        </div>`;
+      }).join("")}
+      <div class="tiny muted mt">Restauration : repos long (tout) — repos court (Occultiste uniquement).</div>`;
+  }
+  function bindSlotsCard(content, pc) {
+    const card = content.querySelector("#slots-card");
+    if (!card) return;
+    card.querySelectorAll("[data-slot-lvl]").forEach(b => b.addEventListener("click", () => {
+      const lvl = +b.dataset.slotLvl, i = +b.dataset.slotI;
+      const row = slotsForPc(pc).find(r => r.level === lvl);
+      if (!row) return;
+      pc.slotUsed = pc.slotUsed || {};
+      const u = pc.slotUsed[lvl] || 0;
+      pc.slotUsed[lvl] = i < u ? i : Math.min(u + 1, row.max);
+      Store.save();
+      card.innerHTML = slotsCardHTML(pc);
+      bindSlotsCard(content, pc);
+    }));
+  }
+
   /* ---------- Sorts & Attaques ---------- */
 
   function renderSpells(content, pc) {
@@ -1596,7 +1637,7 @@ ${listIconHTML(c, "👤")}
         </div>
         <div class="panel">
           <div class="panel-title"><h3>✨ Sorts</h3><button class="small primary" id="sp-add">+ Ajouter</button></div>
-          <div class="muted tiny mb" style="margin-bottom:.5rem">Suggestions : ${PRESET_SPELLS.slice(0, 6).map(s => `<button class="small" data-spell="${esc(s.name)}">${esc(s.name)}</button>`).join(" ")}</div>
+          <div class="muted tiny mb" style="margin-bottom:.5rem">Suggestions : ${PRESET_SPELLS.slice(0, 4).map(s => `<button class="small" data-spell="${esc(s.name)}">${esc(s.name)}</button>`).join(" ")} <button class="small primary" id="btn-grimoire" title="Bibliothèque SRD complète avec recherche et filtres">📖 Grimoire</button></div>
           <div id="sp-list"></div>
         </div>
       </div>
@@ -1666,6 +1707,18 @@ ${listIconHTML(c, "👤")}
         Store.save(); renderSpells(content, pc);
       }
     }));
+    const gbtn = content.querySelector("#btn-grimoire");
+    if (gbtn) gbtn.addEventListener("click", () => {
+      if (!window.SpellLibrary) { toast("⚠️ Grimoire indisponible"); return; }
+      SpellLibrary.openGrimoire((sp) => {
+        pc.spells = pc.spells || [];
+        if (!pc.spells.some(x => x.name === sp.n)) {
+          pc.spells.push({ name: sp.n, level: sp.l, note: `${sp.t} · ${sp.r} · ${sp.d} — ${sp.x}` });
+          Store.save(); renderSpells(content, pc);
+          toast(`✨ ${sp.n} ajouté aux sorts`);
+        } else toast("⚠️ Ce sort est déjà dans votre liste");
+      });
+    });
   }
 
   function openAttackEditor(pc, at, index, done) {

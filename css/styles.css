@@ -1294,3 +1294,15 @@ svg.flipx { transform: scaleX(-1); }
   0%, 100% { box-shadow: 0 0 4px 2px rgba(217, 83, 74, .55); }
   50% { box-shadow: 0 0 14px 6px rgba(217, 83, 74, .85); }
 }
+/* ===== v15.0 — Grimoire, emplacements de sorts & générateurs ===== */
+.slot-dot {
+  width: 15px; height: 15px; border-radius: 50%;
+  border: 2px solid #c9a24b; background: transparent;
+  padding: 0; cursor: pointer; flex: none;
+}
+.slot-dot.used {
+  background: #4a3f2a; border-color: #6b5b3a; opacity: .5;
+}
+.slot-dot:hover { transform: scale(1.15); }
+#gen-output .list-item { padding: .4rem .55rem; align-items: flex-start; }
+#slots-card .row { flex-wrap: wrap; }

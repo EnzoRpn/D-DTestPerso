@@ -160,6 +160,15 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 
 **[Télécharger le tutoriel complet (PDF, 20 pages)](docs/TUTORIEL-Griffes-et-Sortileges-v14.pdf)** — guide détaillé côté Maître du Jeu et côté joueurs : installation, mises à jour, accès distant (Cloudflare), création de personnage, atelier de carte, combat, musiques & ambiances, dépannage.
 
+## Nouveautés v15.0 — Le Grimoire & l'Atelier du MJ
+
+| Fonction | Description | Où |
+|---|---|---|
+| 📖 **Grimoire SRD (170 sorts)** | Bibliothèque complète niveau 0→9 : recherche instantanée, filtres par classe et par niveau, fiche détaillée (temps, portée, composantes, durée, classes, description) | Bouton **📖 Grimoire** (joueur : onglet Sorts & Attaques — MJ : onglet Dés & Notes) |
+| ✨ **Emplacements de sorts** | Suivi automatique selon la classe et le niveau (PHB) : lancers complets, demi-lanceurs (Paladin, Rôdeur), magie du Pacte (Occultiste) ; un clic dépense/restaure ; repos long = tout, repos court = Occultiste | Fiche joueur, carte « Emplacements de sorts » |
+| 🎲 **Générateurs du MJ** | PNJ nommés (25 prénoms × 15 surnoms × 12 traits), 16 rumeurs de taverne, 12 complications de scène, 12 objets intrigants, trésor adapté au niveau du groupe (tables DMG) — chaque tirage peut être ajouté à la chronique en un clic | Onglet Dés & Notes, panneau « Générateurs du MJ » |
+| 🌙 **Repos synchronisés** | Le repos long du MJ restaure désormais aussi les emplacements de sorts de tous les PJ | Onglet Dés & Notes → 🌙 Repos long |
+
 ## Nouveautés v14.0 — Vraie table de jeu, zoom, illustrations & ambiance complète
 
 | # | Amélioration | Où |
@@ -309,7 +318,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v14.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v15.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

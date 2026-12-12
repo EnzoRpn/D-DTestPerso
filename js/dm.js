@@ -2404,6 +2404,7 @@ const DM = (() => {
       let healed = 0;
       session.characters.forEach(pc => {
         pc.hpCurrent = pc.hpMax;
+        pc.slotUsed = {};
         healed++;
       });
       chron("🌙", `Repos long — Jour ${session.time.day}, ${session.time.hour}h00. ${healed} personnage${healed > 1 ? "s" : ""} récupère tous ses PV.`);
@@ -2975,6 +2976,16 @@ const DM = (() => {
             <button class="small" id="time-short" title="Repos court : 1 heure">☕ Repos court</button>
             <button class="small" id="time-long" title="Repos long : 8 heures, soigne tous les PJ">🌙 Repos long</button>
           </div>
+          <h3 class="mt">🎲 Générateurs du MJ</h3>
+          <div class="row" style="flex-wrap:wrap;gap:.35rem">
+            <button class="small" id="gen-pnj" title="Nom, surnom et trait d'un PNJ">👤 PNJ</button>
+            <button class="small" id="gen-rumeur" title="Rumeur de taverne">💬 Rumeur</button>
+            <button class="small" id="gen-complication" title="Complication de scène">⚠️ Complication</button>
+            <button class="small" id="gen-objet" title="Objet intrigant">💍 Objet</button>
+            <button class="small" id="gen-tresor" title="Trésor adapté au niveau du groupe (tables DMG)">💰 Trésor</button>
+            <button class="small" id="gen-grimoire" title="Bibliothèque SRD complète">📖 Grimoire</button>
+          </div>
+          <div id="gen-output" class="mt" style="min-height:2.2rem"></div>
           <h3 class="mt">📝 Notes de session</h3>
           <textarea id="dm-notes" rows="10" placeholder="Scène en cours, PNJ rencontrés, trésors distribués, quêtes…">${esc(session.notes)}</textarea>
           <div class="muted tiny mt">Sauvegarde automatique.</div>
@@ -2998,10 +3009,43 @@ const DM = (() => {
     content.querySelector("#time-long").addEventListener("click", () => { advanceTime(8, true); renderTime(); toast("Repos long : tous les PJ récupèrent leurs PV (+8 h)"); });
 
     bindDiceUI(content, "MJ");
+    bindGenerators(content);
     const notesEl = content.querySelector("#dm-notes");
     notesEl.addEventListener("input", () => { session.notes = notesEl.value; commit(); });
     renderDiceStats(content.querySelector("#dice-stats"));
     bindChatUI(content.querySelector("#dm-chat"), content.querySelector("#dm-chat-input"), content.querySelector("#dm-chat-send"), "MJ");
+  }
+
+  /* ===== v15 — Générateurs d'inspiration du MJ ===== */
+  const GEN_PNJ_PRENOMS = ["Aldaric", "Berthe", "Cédric", "Dahlia", "Émeric", "Faustine", "Gauvain", "Hersende", "Ismaël", "Jehanne", "Kaelan", "Léone", "Maël", "Néra", "Osric", "Perrine", "Quentin", "Roxane", "Séverin", "Théa", "Ulf", "Vesna", "Wandrille", "Yvaine", "Zorahn"];
+  const GEN_PNJ_SURNOMS = ["le Borgne", "des Sept Chênes", "la Ronde", "Griffenoir", "le Léger", "de la Basse-Cour", "Trois-Doigts", "la Pâle", "Brise-Bouclier", "l'Éveillé", "Main-d'Argent", "la Courtoise", "Cuistre", "Pieds-Nus", "la Silencieuse"];
+  const GEN_PNJ_TRAITS = ["parle à voix basse et se retourne souvent", "compte obsessivement ses pièces", "répond par des devinettes", "sent bon le goudron et la mandragore", "tousse et cache une cicatrice au cou", "ne regarde jamais droit dans les yeux", "mange sans arrêt des noisettes", "a une bague trop grande à l'annulaire", "cite un proverbe différent à chaque phrase", "porte un chapeau détrempé qu'il refuse d'ôter", "a les manches cousues de fils de couleur", "siffle une même mélodie en boucle"];
+  const GEN_RUMORS = ["Un château s'est mis à luire dans la lande, trois nuits par mois.", "Le vieux puits du village refuse l'eau : on y a jeté une clef d'or.", "Les loups ont fui la forêt — et ils couraient tous du même côté.", "Un nain achète, à prix d'or, tout ce qui provient des cryptes.", "La lune a un cratère en forme d'œil, et il s'est ouvert hier.", "On ne trouve plus de mouches dans le moulin depuis l'été dernier.", "Un troubadour cherche six musiciens pour une « dernière tournée ».", "Le baron a suspendu toutes les exécutions — sans jamais dire pourquoi.", "Des champignons lumineux poussent là où un camp s'est tenu.", "Un caravanier jure que sa boussole pointe vers un enfant perdu.", "La veuve du pharmacien vend des potions… qui fonctionnent vraiment.", "Deux familles se disputent un trésor qui n'existe peut-être pas.", "On dit que le pont-levis chante quand on y ment.", "Un corbeau suit le groupe depuis trois jours, toujours à gauche.", "L'auberge tient une chambre louée pour cent ans d'avance.", "Un fermier a trouvé des empreintes qui remontent vers le ciel."];
+  const GEN_COMPLICATIONS = ["Le contact n'arrive pas — et la porte est gardée.", "Un rival du groupe a déjà franchi la porte.", "L'objet convoité est une contrefaçon posée en piège.", "Un allié exige une dette avant d'ouvrir la voie.", "La sortie s'est refermée : il faut une autre issue.", "Un garde a reconnu un visage et court en prévenir quelqu'un.", "La porte que le groupe ouvre réveille quelque chose de l'autre côté.", "Le guide change d'avis à mi-chemin.", "Un enfant suit le groupe en cachette.", "Le prix demandé a doublé depuis hier.", "Le ciel tourne à l'orage — et le rituel exige la nuit claire.", "Un mort a laissé un message qui accuse un compagnon."];
+  const GEN_OBJECTS = ["Une clé de bronze sans serrure, tiède au toucher.", "Une boussole qui indique toujours le nord… du sud.", "Un carnet dont l'encre disparaît à la lumière du jour.", "Une bouteille scellée contenant une tempête miniature.", "Une pièce d'argent datée de l'an prochain.", "Un miroir de poche qui montre la pièce sans vous.", "Une plume qui écrit ce qu'elle entend.", "Un dé à six faces qui ne sort jamais le 1.", "Une lanterne qui brûle sous l'eau.", "Un gant droit en soie, brodé d'un nom effacé.", "Une clochette qui sonne quand un mensonge est prononcé à moins de 3 m.", "Une carte au trésor des rues d'une ville inconnue."];
+  function genPick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function genOutput(content, icon, text) {
+    const out = content.querySelector("#gen-output");
+    if (!out) return;
+    out.innerHTML = `<div class="list-item"><div class="grow"><strong>${icon} ${esc(text)}</strong></div>
+      <button class="small ghost icon" id="gen-chron" title="Ajouter à la chronique">📜</button></div>`;
+    const b = out.querySelector("#gen-chron");
+    if (b) b.addEventListener("click", () => { chron(icon, text); toast("📜 Ajouté à la chronique"); });
+  }
+  function bindGenerators(content) {
+    const defs = {
+      "gen-pnj": () => ["👤", `${genPick(GEN_PNJ_PRENOMS)} ${genPick(GEN_PNJ_SURNOMS)} — ${genPick(GEN_PNJ_TRAITS)}.`],
+      "gen-rumeur": () => ["💬", genPick(GEN_RUMORS)],
+      "gen-complication": () => ["⚠️", genPick(GEN_COMPLICATIONS)],
+      "gen-objet": () => ["💍", genPick(GEN_OBJECTS)],
+      "gen-tresor": () => { const t = rollTreasure(partyLevel()); return ["💰", `Butin : ${t.coins} · ${t.items.join(" · ")}`]; },
+    };
+    Object.entries(defs).forEach(([id, fn]) => {
+      const btn = content.querySelector("#" + id);
+      if (btn) btn.addEventListener("click", () => genOutput(content, ...fn()));
+    });
+    const gr = content.querySelector("#gen-grimoire");
+    if (gr) gr.addEventListener("click", () => { if (window.SpellLibrary) SpellLibrary.openGrimoire(); });
   }
 
   function renderDiceStats(el) {
