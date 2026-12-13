@@ -2344,8 +2344,18 @@ const DM = (() => {
         ? `<span class="badge ${ev.cls}">Difficulté : ${ev.label}</span>
            <span class="badge">${ev.n} créature${ev.n > 1 ? "s" : ""}</span>
            <span class="badge gold">${ev.adj} XP ajustés</span>
-           <span class="tiny muted">(${ev.totalXp} XP bruts · seuils DMG pour ${pcCount} PJ niv. ${lvl})</span>`
+           <span class="tiny muted">(${ev.totalXp} XP bruts · seuils DMG pour ${pcCount} PJ niv. ${lvl})</span>
+           <button class="small primary" id="enc-grant-xp" title="Répartir l'XP également entre tous les personnages">🏅 Accorder l'XP (${Math.round(ev.totalXp / Math.max(1, (session.characters || []).length || 1))}/perso)</button>`
         : "";
+      const grantBtn = budget.querySelector("#enc-grant-xp");
+      if (grantBtn) grantBtn.onclick = () => {
+        const chars = session.characters || [];
+        const share = Math.round(ev.totalXp / Math.max(1, chars.length || 1));
+        chars.forEach(pc => { pc.xp = (pc.xp || 0) + share; });
+        chron("🏅", `Le groupe gagne ${ev.totalXp} XP (${share} chacun) — les joueurs peuvent monter de niveau depuis leur fiche`);
+        toast(`🏅 +${share} XP accordés à chaque personnage`);
+        commit();
+      };
     }
   }
 
@@ -2489,6 +2499,7 @@ const DM = (() => {
       </div>
     `;
 
+    bindDownedStrip(content);
     content.querySelector("#cb-add").addEventListener("click", () => {
       const name = content.querySelector("#cb-name").value.trim() || "Combatant";
       const hp = +content.querySelector("#cb-hp").value || 10;
@@ -2965,6 +2976,30 @@ const DM = (() => {
           </div>
           <h3 class="mt">📜 Journal des dés (partagé)</h3>
           <div id="dm-roll-log" class="roll-log scroll-y" style="max-height:260px"></div>
+          <div class="card mt" id="dc-panel">
+            <div class="row-between"><strong>📣 Appel aux dés</strong><span class="tiny muted">toute la table lance en même temps</span></div>
+            <div class="row mt" style="flex-wrap:wrap;gap:6px">
+              <select id="dc-type" class="small">
+                <option value="save">Sauvegarde</option>
+                <option value="skill">Compétence</option>
+                <option value="initiative">Initiative</option>
+                <option value="d20">d20 brut</option>
+              </select>
+              <select id="dc-ability" class="small">${ABILITIES.map(a => `<option value="${a.key}">${a.name}</option>`).join("")}</select>
+              <select id="dc-skill" class="small" style="display:none">${SKILLS.map(s => `<option>${s.name}</option>`).join("")}</select>
+              <input id="dc-dd" type="number" min="1" max="30" placeholder="DD (optionnel)" style="width:120px" title="Difficulté — laissez vide pour un jet sans DD">
+              <select id="dc-mode" class="small">
+                <option value="normal">Normal</option>
+                <option value="avantage">Avantage</option>
+                <option value="desavantage">Désavantage</option>
+              </select>
+            </div>
+            <div class="row mt">
+              <button class="small primary" id="dc-start">📣 Lancer l'appel</button>
+              <button class="small" id="dc-close">Clore l'appel</button>
+            </div>
+            <div id="dc-results" class="mt"></div>
+          </div>
           <h3 class="mt">📊 Statistiques de la table</h3>
           <div id="dice-stats" class="mt"></div>
         </div>
@@ -3009,11 +3044,135 @@ const DM = (() => {
     content.querySelector("#time-long").addEventListener("click", () => { advanceTime(8, true); renderTime(); toast("Repos long : tous les PJ récupèrent leurs PV (+8 h)"); });
 
     bindDiceUI(content, "MJ");
+    bindDiceCall(content);
     bindGenerators(content);
     const notesEl = content.querySelector("#dm-notes");
     notesEl.addEventListener("input", () => { session.notes = notesEl.value; commit(); });
     renderDiceStats(content.querySelector("#dice-stats"));
     bindChatUI(content.querySelector("#dm-chat"), content.querySelector("#dm-chat-input"), content.querySelector("#dm-chat-send"), "MJ");
+  }
+
+  /* ===== v17 — Appels aux dés & personnages à terre ===== */
+
+  function renderDiceCallPanel(content) {
+    const box = content.querySelector("#dc-results");
+    if (!box) return;
+    const call = session.diceCall;
+    if (!call || !call.open) {
+      box.innerHTML = `<div class="tiny muted">Aucun appel en cours. Configurez le jet puis lancez l'appel : chaque joueur verra une bannière dorée sur sa fiche et lancera son propre d20. Les résultats remontent ici, compilés.</div>`;
+      return;
+    }
+    const chars = session.characters || [];
+    box.innerHTML = chars.length
+      ? chars.map(pc => {
+          const r = (call.results || {})[pc.name];
+          let badge;
+          if (!r) badge = `<span class="badge">⏳ en attente</span>`;
+          else if (r.pass === true) badge = `<span class="badge green">✅ ${r.v} réussi</span>`;
+          else if (r.pass === false) badge = `<span class="badge red">❌ ${r.v} raté</span>`;
+          else badge = `<span class="badge">🎲 ${r.v}</span>`;
+          if (r && r.crit) badge += ` <span class="badge gold">NAT 20</span>`;
+          if (r && r.fail) badge += ` <span class="badge red">NAT 1</span>`;
+          return `<div class="list-item"><div class="grow">${esc(pc.name)}</div>${badge}</div>`;
+        }).join("")
+      : `<div class="tiny muted">Aucun personnage dans la session.</div>`;
+  }
+
+  function bindDiceCall(content) {
+    const typeSel = content.querySelector("#dc-type");
+    if (!typeSel) return;
+    const abSel = content.querySelector("#dc-ability");
+    const skSel = content.querySelector("#dc-skill");
+    const syncType = () => {
+      abSel.style.display = typeSel.value === "save" ? "" : "none";
+      skSel.style.display = typeSel.value === "skill" ? "" : "none";
+    };
+    syncType();
+    typeSel.addEventListener("change", syncType);
+    content.querySelector("#dc-start").addEventListener("click", () => {
+      session.diceCall = {
+        open: true, ts: Date.now(),
+        type: typeSel.value,
+        ability: abSel ? abSel.value : "dex",
+        skill: skSel ? skSel.value : "",
+        dd: +content.querySelector("#dc-dd").value || null,
+        mode: content.querySelector("#dc-mode").value,
+        results: {},
+      };
+      const lbl = GameRules.diceCallLabel(session.diceCall);
+      chron("📣", `Appel aux dés du MJ : ${lbl}${session.diceCall.dd ? " (DD " + session.diceCall.dd + ")" : ""}${session.diceCall.mode !== "normal" ? " — " + session.diceCall.mode : ""}`);
+      toast("📣 Appel lancé — les joueurs voient la bannière dorée");
+      if (window.Sound) { try { Sound.horn(); } catch (e) {} }
+      commit(); renderDiceCallPanel(content);
+    });
+    content.querySelector("#dc-close").addEventListener("click", () => {
+      if (session.diceCall) {
+        chron("📣", `Appel aux dés clos (${Object.keys(session.diceCall.results || {}).length} réponse(s) reçue(s))`);
+      }
+      session.diceCall = null;
+      commit(); renderDiceTab(content);
+    });
+    renderDiceCallPanel(content);
+  }
+
+  function bindDownedStrip(content) {
+    const downed = (session.characters || []).filter(pc => pc.dead || pc.hpCurrent <= 0);
+    const old = content.querySelector("#downed-strip");
+    if (old) old.remove();
+    if (!downed.length) return;
+    const initList = content.querySelector("#init-list");
+    if (!initList) return;
+    const strip = document.createElement("div");
+    strip.className = "card mt";
+    strip.id = "downed-strip";
+    strip.innerHTML = `
+      <div class="row-between"><strong>☠️ Personnages à terre</strong><span class="tiny muted">Médecine CD 10 pour stabiliser</span></div>
+      ${downed.map(pc => {
+        const d = pc.death || { s: 0, f: 0, stable: false };
+        const status = pc.dead ? "☠️ Mort" : d.stable ? "🩹 Stable" : `🟢${d.s}/3 🔴${d.f}/3`;
+        return `<div class="list-item" data-ds-id="${pc.id}">
+          <div class="grow"><strong>${esc(pc.name)}</strong> <span class="tiny muted">${status}</span></div>
+          ${!pc.dead && !d.stable ? `<button class="small" data-ds-med>🩹 Stabiliser</button>` : ""}
+          <button class="small primary" data-ds-up>✨ Relever</button>
+        </div>`;
+      }).join("")}
+    `;
+    initList.parentNode.insertBefore(strip, initList.nextSibling);
+    strip.querySelectorAll("[data-ds-id]").forEach(row => {
+      const pc = downed.find(x => x.id === row.dataset.dsId);
+      const med = row.querySelector("[data-ds-med]");
+      if (med) med.addEventListener("click", () => {
+        const r = Dice.d20("normal");
+        const mod = Dice.abilityMod((pc.abilities || {}).sag);
+        const total = r.kept + mod;
+        const ok = total >= 10;
+        if (ok) { pc.death = GameRules.healReset(); pc.death.stable = true; }
+        else { pc.death = GameRules.damageAtZero(pc.death); if (pc.death.dead) pc.dead = true; }
+        addRollLog("MJ", `Médecine sur ${pc.name} (CD 10${Dice.fmtMod(mod)})`, { total, detail: r.rolls.join(", ") }, r.kept === 20, r.kept === 1);
+        chron("🩹", `${pc.name} : tentative de stabilisation → ${total} (${ok ? "stabilisé" : "échec"})`);
+        toast(ok ? `🩹 ${pc.name} stabilisé (${total})` : `💀 Échec — ${pc.name} ${pc.dead ? "est mort" : "s'aggrave"}`, ok ? "" : "error");
+        syncHpToCombatPC(pc);
+        commit(); renderCombatTab(content);
+      });
+      const up = row.querySelector("[data-ds-up]");
+      if (up) up.addEventListener("click", () => {
+        pc.dead = false;
+        pc.death = GameRules.healReset();
+        pc.hpCurrent = Math.max(1, pc.hpCurrent);
+        chron("✨", `${pc.name} est relevé d'urgence par le MJ (1 PV)`);
+        toast(`✨ ${pc.name} est relevé (1 PV)`);
+        syncHpToCombatPC(pc);
+        commit(); renderCombatTab(content);
+      });
+    });
+  }
+
+  /* Le MJ soigne/relève : répercute les PV dans le combat si le PJ y est */
+  function syncHpToCombatPC(pc) {
+    try {
+      const cbt = (session.combatants || []).find(c => c.characterId === pc.id);
+      if (cbt) { cbt.hp = Math.max(0, pc.hpCurrent); cbt.dead = !!pc.dead; }
+    } catch (e) {}
   }
 
   /* ===== v15 — Générateurs d'inspiration du MJ ===== */
@@ -3138,6 +3297,17 @@ const DM = (() => {
   function addRollLog(who, notation, r, crit, fail) {
     if (typeof window.showDice3D === "function") {
       try { window.showDice3D({ who, notation, total: r.total, crit: !!crit, fail: !!fail }); } catch (e) {}
+    }
+    /* v17 : côté joueur, le module DM n'est pas monté (session interne null).
+       On adopte alors la session courante depuis l'URL (#/dm/<id> ou #/player/<id>)
+       pour que le journal des dés partagé reste alimenté et synchronisé. */
+    if (!session) {
+      try {
+        const hashParts = (location.hash || "").replace(/^#\//, "").split("/").filter(Boolean);
+        const sid = hashParts[1];
+        if (sid && window.Store) session = Store.getSession(sid);
+      } catch (e) {}
+      if (!session) return;
     }
     session.diceLog.unshift({
       who, notation, total: r.total, detail: r.detail,

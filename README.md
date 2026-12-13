@@ -160,6 +160,18 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 
 **[Télécharger le tutoriel complet (PDF, 20 pages)](docs/TUTORIEL-Griffes-et-Sortileges-v14.pdf)** — guide détaillé côté Maître du Jeu et côté joueurs : installation, mises à jour, accès distant (Cloudflare), création de personnage, atelier de carte, combat, musiques & ambiances, dépannage.
 
+## Nouveautés v17.0 — Gameplay : Les Rouages du Destin
+
+| Fonction | Détail |
+|---|---|
+| Moteur de dés v2 | Notations avancées `4d6kh3` (garde les meilleurs), `kl` (pires), `dh`/`dl` (jette les meilleurs/pires), détection automatique des critiques (nat 20) et échecs critiques (nat 1) dans le journal des dés. |
+| Agonie & mort | À 0 PV : carte « Entre la vie et la mort » avec jets contre la mort (d20 ≥ 10 = succès, nat 20 = +2, nat 1 = −2), compteurs 🟢 succès / 🔴 échecs, stabilisation, mort définitive. Dégâts à 0 PV = 1 échec de plus. |
+| MJ au secours | Onglet Combat : bandeau « Personnages à terre » avec statut en direct, **Stabiliser** (test de Médecine CD 10 par le MJ) et **Relever** d'urgence. |
+| Appel aux dés | Le MJ lance un « Appel aux dés » (sauvegarde, compétence, initiative ou d20 brut, DD optionnel, avantage/désavantage) : une bannière dorée apparaît sur la fiche de **chaque joueur**, qui lance son propre d20 (modificateurs appliqués automatiquement) — les résultats remontent compilés dans le panneau du MJ (réussite/échec, NAT 20, NAT 1). |
+| XP & niveaux | Table d'XP PHB complète (20 niveaux), barre de progression sur la fiche, bouton « Monter de niveau » avec dé de vie (moyenne ou jet) + CON, bouton MJ « Accorder l'XP » dans le composeur de rencontre (répartition équitable automatique). |
+| Épuisement | 6 niveaux d'épuisement avec effets officiels en info-bulle, +/− en un clic, −1 au repos long. |
+| Inspiration | Bouton ✨ sur la fiche : avantage sur un jet, à la discrétion du MJ. |
+
 ## Nouveautés v16.0 — Refonte : Le Sanctum Nocturne
 
 Une refonte visuelle complète : l'application quitte la vieille taverne pour un sanctuaire arcanique nocturne. Mêmes fonctionnalités, nouvelle âme.
@@ -342,7 +354,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v16.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v17.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

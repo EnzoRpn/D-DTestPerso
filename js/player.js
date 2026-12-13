@@ -410,6 +410,7 @@ ${listIconHTML(pc, "🧝")}
           <span class="badge">⚡ Initiative ${Dice.fmtMod(Dice.abilityMod(pc.abilities.dex) + (+pc.initMisc || 0))}</span>
         </div>
       </div>
+      ${diceCallBannerHTML(pc)}
       <div class="sheet-tabs" id="pl-tabs">
         ${tabs.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "active" : ""}">${(window.UIIcons && UIIcons.has(id) ? UIIcons.get(id) + " " : "") + label}</button>`).join("")}
       </div>
@@ -419,6 +420,7 @@ ${listIconHTML(pc, "🧝")}
     container.querySelectorAll("#pl-tabs button").forEach(b =>
       b.addEventListener("click", () => { tab = b.dataset.tab; render(); })
     );
+    bindDiceCallPlayer(pc);
     const content = container.querySelector("#pl-content");
     if (tab === "sheet") renderSheet(content, pc);
     else if (tab === "map") renderMap(content, pc);
@@ -428,10 +430,123 @@ ${listIconHTML(pc, "🧝")}
     checkNewHandouts();
   }
 
+  /* ===== v17 — Agonie, inspiration, épuisement, niveau, appels aux dés ===== */
+
+  function chronDeath(text) {
+    session.chronicle = session.chronicle || [];
+    session.chronicle.unshift({ t: Date.now(), icon: "💀", text });
+    if (session.chronicle.length > 200) session.chronicle = session.chronicle.slice(0, 200);
+  }
+
+  function deathCardHTML(pc) {
+    const d = pc.death || { s: 0, f: 0, stable: false };
+    return `
+      <div class="card mt" id="death-card" style="border-color:#b3261e;background:rgba(179,38,30,.12)">
+        <div class="row-between"><strong>💀 Entre la vie et la mort</strong>
+          <span class="badge ${d.stable ? "green" : "red"}">${d.stable ? "🩹 Stabilisé" : "💔 Agonise"}</span></div>
+        <div class="tiny muted mt">Succès ${"🟢".repeat(d.s)}${"⚪".repeat(3 - d.s)} &nbsp;·&nbsp; Échecs ${"🔴".repeat(d.f)}${"⚪".repeat(3 - d.f)}</div>
+        ${!d.stable ? `<button class="small primary mt" id="death-roll" style="width:100%">🎲 Jet contre la mort (d20 ≥ 10)</button>` : ""}
+      </div>`;
+  }
+
+  function bindV17Cards(content, pc) {
+    const dr = content.querySelector("#death-roll");
+    if (dr) dr.addEventListener("click", () => {
+      const r = Dice.d20("normal");
+      const st = GameRules.deathStep(r.kept, pc.death);
+      pc.death = st;
+      let extra = "";
+      if (st.dead) { pc.dead = true; extra = " — VOUS ÊTES MORT"; }
+      else if (st.stable) { extra = " — vous êtes stabilisé"; }
+      DM.addRollLog(pc.name, "Jet contre la mort", { total: r.kept, detail: r.rolls.join(", ") }, r.kept === 20, r.kept === 1);
+      chronDeath(`${pc.name} : jet contre la mort → ${r.kept} (${st.msg})${extra}`);
+      toast(`🎲 ${r.kept} — ${st.msg}${extra}`, st.dead ? "error" : "");
+      if (window.Sound) { try { (st.dead || r.kept === 1) ? Sound.bellToll() : Sound.page(); } catch (e) {} }
+      syncHpToCombat(pc); Store.save(); renderMain();
+    });
+    const insp = content.querySelector("#pc-insp");
+    if (insp) insp.addEventListener("click", () => {
+      pc.inspiration = !pc.inspiration;
+      chronDeath(`${pc.name} ${pc.inspiration ? "gagne l'inspiration ✨" : "dépense son inspiration"}`);
+      toast(pc.inspiration ? "✨ Inspiration gagnée — avantage sur un jet !" : "Inspiration dépensée");
+      if (window.Sound) { try { Sound.page(); } catch (e) {} }
+      Store.save(); renderMain();
+    });
+    const setExh = (v) => {
+      pc.exhaustion = Math.max(0, Math.min(6, v));
+      const d = (window.GameRules && GameRules.EXHAUSTION_LEVELS[pc.exhaustion]) || "Aucun effet";
+      chronDeath(`${pc.name} : épuisement ${pc.exhaustion}/6 (${d})`);
+      toast(pc.exhaustion ? `😵 Épuisement ${pc.exhaustion}/6 — ${d}` : "Épuisement dissipé", pc.exhaustion ? "error" : "");
+      Store.save(); renderMain();
+    };
+    const exPlus = content.querySelector("#pc-exh-plus");
+    if (exPlus) exPlus.addEventListener("click", () => setExh((pc.exhaustion || 0) + 1));
+    const exMinus = content.querySelector("#pc-exh-minus");
+    if (exMinus) exMinus.addEventListener("click", () => setExh((pc.exhaustion || 0) - 1));
+    const lu = content.querySelector("#pc-levelup");
+    if (lu) lu.addEventListener("click", () => {
+      const hd = GameRules.hitDieFor(pc.className);
+      const conMod = Dice.abilityMod(pc.abilities.con);
+      const bd = openModal(`⬆️ Niveau ${(pc.level || 1) + 1} !`, `
+        <p class="tiny muted">Choisissez comment gagner vos points de vie (dé de vie d${hd}${Dice.fmtMod(conMod)} pour CON).</p>
+        <div class="row mt">
+          <button class="small" id="lu-avg">📏 Moyenne (${Math.floor(hd / 2) + 1}${Dice.fmtMod(conMod)} PV)</button>
+          <button class="small primary" id="lu-roll">🎲 Jet du dé de vie</button>
+        </div>`);
+      const apply = (mode) => {
+        const gain = GameRules.levelHp(mode, hd, conMod);
+        pc.level = (pc.level || 1) + 1;
+        pc.hpMax += gain;
+        pc.hpCurrent = Math.min(pc.hpMax, pc.hpCurrent + gain);
+        chronDeath(`⬆️ ${pc.name} atteint le niveau ${pc.level} (+${gain} PV)`);
+        toast(`⬆️ Niveau ${pc.level} ! +${gain} PV`);
+        if (window.Sound) { try { Sound.horn(); } catch (e) {} }
+        if (bd) bd.remove();
+        Store.save(); renderMain();
+      };
+      bd.querySelector("#lu-avg").addEventListener("click", () => apply("avg"));
+      bd.querySelector("#lu-roll").addEventListener("click", () => apply("roll"));
+    });
+  }
+
+  function diceCallBannerHTML(pc) {
+    const call = session.diceCall;
+    if (!call || !call.open) return "";
+    const mine = call.results && call.results[pc.name];
+    if (mine) return "";
+    return `
+      <div class="card mt" id="dice-call-card" style="border-color:var(--gold,#c9a227);background:rgba(201,162,39,.10)">
+        <div class="row-between"><strong>📣 Appel aux dés du MJ</strong>
+          <span class="badge gold">${call.dd ? "DD " + call.dd : "sans DD"}</span></div>
+        <div class="tiny muted mt">${GameRules.diceCallLabel(call)} — mode ${call.mode || "normal"}</div>
+        <button class="small primary mt" id="dc-pl-roll" style="width:100%">🎲 Lancer mon d20</button>
+      </div>`;
+  }
+
+  function bindDiceCallPlayer(pc) {
+    const btn = document.querySelector("#dc-pl-roll");
+    if (!btn) return;
+    btn.addEventListener("click", () => {
+      const call = session.diceCall;
+      if (!call || !call.open) return;
+      const mods = GameRules.diceCallMods(pc, call);
+      const r = Dice.d20(call.mode || "normal");
+      const total = r.kept + mods.mod;
+      const pass = call.dd ? total >= call.dd : null;
+      call.results = call.results || {};
+      call.results[pc.name] = { v: total, raw: r.kept, pass, crit: r.kept === 20, fail: r.kept === 1 };
+      DM.addRollLog(pc.name, `${mods.label} (${Dice.fmtMod(mods.mod)})`, { total, detail: r.rolls.join(", ") }, r.kept === 20, r.kept === 1);
+      toast(call.dd ? (pass ? `🎲 ${total} — réussite !` : `🎲 ${total} — échec`) : `🎲 ${total}`, pass === false ? "error" : "");
+      if (window.Sound) { try { Sound.page(); } catch (e) {} }
+      Store.save(); renderMain();
+    });
+  }
+
   /* ---------- Fiche ---------- */
 
   function renderSheet(content, pc) {
     const mod = k => Dice.abilityMod(pc.abilities[k]);
+    const xps = (window.GameRules ? GameRules.xpState(pc) : { level: pc.level || 1, next: null, xp: pc.xp || 0, pct: 100, canLevel: false });
     content.innerHTML = `
       <div class="layout-2col">
         <div class="panel">
@@ -462,10 +577,24 @@ ${listIconHTML(pc, "🧝")}
             <div class="card"><div class="tiny muted">Vitesse</div><strong style="font-size:1.5rem">${esc(pc.speed || "9 m")}</strong></div>
           </div>
           <div class="grid-3 mt">
-            <div class="card"><div class="tiny muted">Niveau & XP</div><strong>Niv. ${pc.level || 1}</strong> <span class="muted tiny">· ${esc(pc.alignment || "")}</span></div>
+            <div class="card" id="xp-card"><div class="tiny muted">Niveau & XP</div>
+              <div class="row-between mt"><strong>Niv. ${xps.level}</strong><span class="muted tiny">${esc(pc.alignment || "")}</span></div>
+              <div class="hpbar mt" style="height:6px" title="${xps.xp} XP"><div style="width:${xps.pct}%"></div></div>
+              <div class="tiny muted mt">${xps.next ? xps.xp + " / " + xps.next + " XP" : "Niveau maximal (20)"}</div>
+              ${xps.canLevel ? `<button class="small primary mt" id="pc-levelup" style="width:100%">⬆️ Monter de niveau !</button>` : ""}
+            </div>
             <div class="card"><div class="tiny muted">Bourse</div><strong>${pc.money.po} po</strong> <span class="muted tiny">· ${pc.money.pp} pp · ${pc.money.pc} pc</span></div>
-            <div class="card"><div class="tiny muted">État</div><strong>${pc.hpCurrent <= 0 ? "☠️ À 0 PV" : "🩺 Stable"}</strong></div>
+            <div class="card" id="state-card"><div class="tiny muted">État</div>
+              <strong>${pc.dead ? "☠️ Mort" : pc.hpCurrent <= 0 ? (pc.death && pc.death.stable ? "🩹 Stable (0 PV)" : "💀 Agonise") : "🟢 Vaillant"}</strong>
+              <div class="row mt" style="gap:6px;flex-wrap:wrap">
+                <button class="small" id="pc-insp" title="Inspiration : avantage sur un jet, à la discrétion du MJ" style="${pc.inspiration ? "border-color:var(--gold,#c9a227)" : ""}">✨ Inspiration${pc.inspiration ? " ✔" : ""}</button>
+                <button class="small icon" id="pc-exh-minus" title="Diminuer l'épuisement">−</button>
+                <span class="badge ${((pc.exhaustion || 0) > 0) ? "red" : ""}" title="${((window.GameRules && GameRules.EXHAUSTION_LEVELS[pc.exhaustion || 0]) || "Aucun effet")}">😵 Épuisement ${pc.exhaustion || 0}/6</span>
+                <button class="small icon" id="pc-exh-plus" title="Augmenter l'épuisement">+</button>
+              </div>
+            </div>
           </div>
+          ${pc.hpCurrent <= 0 && !pc.dead ? deathCardHTML(pc) : ""}
           <div class="card mt" id="slots-card">${slotsCardHTML(pc)}</div>
           <div class="card mt" id="fx-card">
             <div class="tiny muted">✨ Effets actifs <span class="muted tiny">(décomptés à chaque round par le MJ)</span></div>
@@ -555,14 +684,27 @@ ${listIconHTML(pc, "🧝")}
     }));
 
     content.querySelector("#pc-hp-minus").addEventListener("click", () => {
+      if (pc.hpCurrent === 0 && !(pc.death && pc.death.stable) && !pc.dead) {
+        pc.death = GameRules.damageAtZero(pc.death);
+        if (pc.death.dead) pc.dead = true;
+        const dmsg = pc.death.dead ? "\ud83d\udc80 D\u00e9g\u00e2ts \u00e0 0 PV \u2014 3 \u00e9checs : vous \u00eates MORT" : `\ud83d\udc80 D\u00e9g\u00e2ts \u00e0 0 PV \u2014 \u00e9chec ${pc.death.f}/3`;
+        toast(dmsg, "error"); chronDeath(`${pc.name} : ${dmsg}`);
+        syncHpToCombat(pc); Store.save(); renderMain(); return;
+      }
       pc.hpCurrent = Math.max(0, pc.hpCurrent - 1);
       syncHpToCombat(pc); Store.save(); renderMain();
     });
     content.querySelector("#pc-hp-plus").addEventListener("click", () => {
       pc.hpCurrent = Math.min(pc.hpMax, pc.hpCurrent + 1);
+      if (pc.hpCurrent > 0 && (pc.dead || (pc.death && (pc.death.s || pc.death.f || pc.death.stable)))) {
+        pc.death = GameRules.healReset(); pc.dead = false;
+        toast(`🩹 ${pc.name} est relevé (${pc.hpCurrent} PV) — jets de mort annulés`);
+        chronDeath(`🩹 ${pc.name} est relevé (${pc.hpCurrent} PV) — jets de mort annulés`);
+      }
       syncHpToCombat(pc); Store.save(); renderMain();
     });
     bindSlotsCard(content, pc);
+    bindV17Cards(content, pc);
     content.querySelector("#pc-rest-short").addEventListener("click", () => {
       pc.effects = pc.effects || [];
       if (window.SpellLibrary && SpellLibrary.casterType(pc.className) === "pact") { pc.slotUsed = {}; }
@@ -580,6 +722,8 @@ ${listIconHTML(pc, "🧝")}
       pc.slotUsed = {};
       const healed = pc.hpMax - pc.hpCurrent;
       pc.hpCurrent = pc.hpMax; pc.hpTemp = 0;
+      if (pc.exhaustion) { pc.exhaustion = Math.max(0, pc.exhaustion - 1); }
+      pc.death = GameRules.healReset(); pc.dead = false;
       session.chronicle = session.chronicle || [];
       session.chronicle.unshift({ t: Date.now(), icon: "🛏️", text: `${pc.name} prend un repos long et récupère tout (${healed} PV)` });
       if (session.chronicle.length > 200) session.chronicle = session.chronicle.slice(0, 200);
