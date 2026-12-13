@@ -89,6 +89,71 @@ window.GameRules = (() => {
   /* Des soins remettent la agonie à zéro */
   function healReset() { return { s: 0, f: 0, stable: false }; }
 
+  /* ===== v18 — Conditions officielles : effets mécaniques ===== */
+  const CONDITION_EFFECTS = {
+    "À terre": { attackDis: true, attacksAgainstAdv: true, dexSaveDis: true, speedMul: 0 },
+    "Aveuglé": { attackDis: true, attacksAgainstAdv: true },
+    "Charmé": {},
+    "Effrayé": { attackDis: true, checkDis: true },
+    "Étourdi": { attackDis: true, saveDis: true, incap: true },
+    "Inconscient": { attackDis: true, attacksAgainstAdv: true, dexSaveDis: true, incap: true },
+    "Invisible": { attackAdv: true, attacksAgainstDis: true },
+    "Paralysé": { attacksAgainstAdv: true, incap: true, speedMul: 0 },
+    "Pétrifié": { attacksAgainstAdv: true, incap: true, speedMul: 0 },
+    "Poisonné": { attackDis: true, checkDis: true },
+    "Retranché": { dexSaveAdv: true },
+    "Sourd": {},
+    "Entravé": { attackDis: true, dexSaveDis: true, speedMul: 0 },
+  };
+
+  function condFx(conds) {
+    const fx = { attack: null, attacksAgainst: null, dexSave: null, speedMul: 1, incap: false, checkDis: false, saveDis: false };
+    (conds || []).forEach(c => {
+      const e = CONDITION_EFFECTS[c];
+      if (!e) return;
+      if (e.attackAdv) fx.attack = "adv";
+      else if (e.attackDis && fx.attack !== "adv") fx.attack = "dis";
+      if (e.attacksAgainstAdv) fx.attacksAgainst = "adv";
+      else if (e.attacksAgainstDis && fx.attacksAgainst !== "adv") fx.attacksAgainst = "dis";
+      if (e.dexSaveAdv) fx.dexSave = "adv";
+      else if (e.dexSaveDis && fx.dexSave !== "adv") fx.dexSave = "dis";
+      if (e.speedMul != null) fx.speedMul = Math.min(fx.speedMul, e.speedMul);
+      if (e.incap) fx.incap = true;
+      if (e.checkDis) fx.checkDis = true;
+      if (e.saveDis) fx.saveDis = true;
+    });
+    if (fx.incap) { fx.attack = "dis"; fx.saveDis = true; }
+    return fx;
+  }
+
+  /* ===== v18 — Lancement de sorts : analyse des sorts SRD ===== */
+  /* Déduit la mécanique depuis la description française (x) et la durée (d). */
+  function parseSpell(desc, duration) {
+    const x = String(desc || "");
+    const dm = x.match(/(\d+d\d+(?:\s*[+\-]\s*\d+)?)/i);
+    const dice = dm ? dm[1].replace(/\s+/g, "") : null;
+    const sm = x.match(/sauvegarde de (FOR|DEX|CON|INT|SAG|CHA)/i);
+    const saveAb = sm ? sm[1].toLowerCase() : null;
+    const isAttack = /attaque (au contact|à distance|magique)/i.test(x);
+    const heal = !!dice && /(points de vie|PV actuels|soigne|récupère)/i.test(x) && !/dégâts/i.test(x.split(dm ? dm[0] : "\u0000")[0] || "");
+    const concentration = /concentration/i.test(String(duration || "") + " " + x);
+    let kind = "support";
+    if (saveAb) kind = "save";
+    else if (isAttack) kind = "attack";
+    else if (dice && heal) kind = "heal";
+    else if (dice) kind = "auto";
+    return { kind, dice, saveAb, heal, concentration };
+  }
+
+  /* Modificateur d'incantation : la meilleure caractéristique magique (INT/SAG/CHA) */
+  function spellAbilityMod(pc) {
+    const d = typeof Dice !== "undefined" ? Dice : (window.Dice || null);
+    const mods = ["int", "sag", "cha"].map(k => (d ? d.abilityMod((pc.abilities || {})[k]) : 0));
+    return Math.max.apply(null, mods.concat([0]));
+  }
+  function spellAttackBonus(pc) { return spellAbilityMod(pc) + profBonus(pc); }
+  function spellSaveDC(pc) { return 8 + profBonus(pc) + spellAbilityMod(pc); }
+
   /* Appels aux dés MJ -> joueurs : libellé et modificateur du personnage */
   function diceCallLabel(call) {
     if (call.type === "skill") return "Jet de " + (call.skill || "compétence");
@@ -98,6 +163,19 @@ window.GameRules = (() => {
   }
 
   function diceCallMods(pc, call) {
+    const base = diceCallModsBase(pc, call);
+    const fx = condFx(pc.conditions || []);
+    let forced = null;
+    if (call.type === "save" && call.ability === "dex") forced = fx.dexSave;
+    else if (call.type === "initiative") forced = fx.saveDis ? "dis" : null;
+    else if (call.type === "save" || call.type === "skill" || call.type === "d20") forced = (fx.saveDis || fx.checkDis) ? "dis" : null;
+    if (forced === "dis" && base.mode !== "avantage") base.mode = "desavantage";
+    else if (forced === "adv") base.mode = "avantage";
+    else base.mode = base.mode || (call.mode || "normal");
+    return base;
+  }
+
+  function diceCallModsBase(pc, call) {
     try {
       if (call.type === "skill") {
         const sk = (typeof SKILLS !== "undefined" ? SKILLS.find(s => s.name === call.skill) : null) || { ab: "dex" };
@@ -115,5 +193,5 @@ window.GameRules = (() => {
     return { label: diceCallLabel(call), mod: 0 };
   }
 
-  return { XP_TABLE, EXHAUSTION_LEVELS, hitDieFor, profBonus, xpState, levelHp, deathStep, damageAtZero, healReset, diceCallLabel, diceCallMods };
+  return { XP_TABLE, EXHAUSTION_LEVELS, hitDieFor, profBonus, xpState, levelHp, deathStep, damageAtZero, healReset, diceCallLabel, diceCallMods, CONDITION_EFFECTS, condFx, parseSpell, spellAbilityMod, spellAttackBonus, spellSaveDC };
 })();

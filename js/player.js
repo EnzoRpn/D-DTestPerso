@@ -430,6 +430,197 @@ ${listIconHTML(pc, "🧝")}
     checkNewHandouts();
   }
 
+  /* ===== v18 — Lancement de sorts, concentration, inventaire, conditions ===== */
+
+  function spellLibEntry(sp) {
+    return (window.SpellLibrary && SpellLibrary.SPELLS.find(s => s.n === sp.name)) || null;
+  }
+
+  function spendSlotFor(pc, level) {
+    if ((level || 0) <= 0) return 0; /* tour de magie : gratuit */
+    if (window.SpellLibrary) {
+      const slots = SpellLibrary.slotsFor(pc.className, pc.level || 1) || [];
+      for (let l = level; l <= 9; l++) {
+        const sl = slots.find(s => s.level === l);
+        if (!sl || !sl.max) continue;
+        const used = (pc.slotUsed || {})[l] || 0;
+        if (used < sl.max) {
+          pc.slotUsed = pc.slotUsed || {};
+          pc.slotUsed[l] = used + 1;
+          return l;
+        }
+      }
+      return null;
+    }
+    return level;
+  }
+
+  function doubleDice(dice) {
+    const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(String(dice || ""));
+    if (!m) return dice;
+    return (+m[1] * 2) + "d" + m[2] + (m[3] || "");
+  }
+
+  function setConcentration(pc, spellName) {
+    pc.concentration = { spell: spellName, since: Date.now() };
+  }
+
+  function endConcentration(pc) {
+    pc.concentration = null;
+  }
+
+  function checkConcentrationDamage(pc, dmg) {
+    if (!pc.concentration) return;
+    const dc = Math.max(10, Math.floor((dmg || 1) / 2));
+    const r = Dice.d20("normal");
+    const mod = Dice.abilityMod(pc.abilities.con);
+    const total = r.kept + mod;
+    DM.addRollLog(pc.name, `Concentration (CON, DD ${dc})`, { total, detail: r.rolls.join(", ") }, r.kept === 20, r.kept === 1);
+    if (total >= dc) {
+      toast(`🧠 Concentration maintenue (${total} vs DD ${dc})`);
+    } else {
+      const lost = pc.concentration.spell;
+      pc.concentration = null;
+      toast(`💔 Concentration brisée sur « ${lost} » (${total} vs DD ${dc})`, "error");
+      chronDeath(`💔 ${pc.name} perd sa concentration sur « ${lost} »`);
+    }
+  }
+
+  function castSpell(pc, sp, done) {
+    const lib = spellLibEntry(sp);
+    const info = GameRules.parseSpell(lib ? lib.x : (sp.note || ""), lib ? lib.d : "");
+    if (info.concentration && pc.concentration && pc.concentration.spell === sp.name) {
+      endConcentration(pc);
+      toast(`🧠 Concentration sur « ${sp.name} » terminée`);
+      done();
+      return;
+    }
+    const slotUsed = spendSlotFor(pc, sp.level || 0);
+    if (slotUsed === null) { toast(`😞 Aucun emplacement de sort disponible (niveau ${sp.level || 0} ou plus)`, "error"); return; }
+    const atkB = GameRules.spellAttackBonus(pc);
+    const dc = GameRules.spellSaveDC(pc);
+    let msg = "";
+    if (info.kind === "attack") {
+      const r = Dice.d20("normal");
+      const total = r.kept + atkB;
+      const crit = r.kept === 20, fail = r.kept === 1;
+      let dmgTxt = "";
+      if (info.dice) {
+        const dmg = Dice.roll(crit ? doubleDice(info.dice) : info.dice);
+        dmgTxt = ` — ${dmg.total} dégâts${crit ? " (critique)" : ""}`;
+      }
+      DM.addRollLog(pc.name, `${sp.name} (attaque ${Dice.fmtMod(atkB)})`, { total, detail: r.rolls.join(", ") }, crit, fail);
+      msg = `✨ ${sp.name} : attaque ${total}${dmgTxt}`;
+      if (info.concentration) setConcentration(pc, sp.name);
+    } else if (info.kind === "save" && info.saveAb) {
+      let dmgTxt = "";
+      if (info.dice) {
+        const dmg = Dice.roll(info.dice);
+        dmgTxt = ` — ${dmg.total} dégâts si échec`;
+      }
+      DM.addRollLog(pc.name, `${sp.name} (DD ${dc} ${info.saveAb.toUpperCase()})`, { total: dc, detail: "sauvegarde" }, false, false);
+      msg = `✨ ${sp.name} : sauvegarde ${info.saveAb.toUpperCase()} DD ${dc}${dmgTxt}`;
+      if (info.concentration) setConcentration(pc, sp.name);
+    } else if (info.dice) {
+      const dmg = Dice.roll(info.dice);
+      msg = `✨ ${sp.name} : ${dmg.total} ${info.heal ? "PV soignés" : "dégâts"} (${info.dice})`;
+      DM.addRollLog(pc.name, `${sp.name} (${info.dice})`, dmg, false, false);
+      if (info.concentration) setConcentration(pc, sp.name);
+    } else {
+      msg = `✨ ${sp.name} lancé`;
+      if (info.concentration) setConcentration(pc, sp.name);
+    }
+    session.chronicle = session.chronicle || [];
+    session.chronicle.unshift({ t: Date.now(), icon: "✨", text: `${pc.name} lance ${sp.name}${slotUsed > (sp.level || 0) ? ` (emplacement niv ${slotUsed})` : ""}` });
+    if (session.chronicle.length > 200) session.chronicle = session.chronicle.slice(0, 200);
+    toast(msg);
+    if (window.Sound) { try { Sound.page(); } catch (e) {} }
+    done();
+  }
+
+  function inventoryCardHTML(pc) {
+    const inv = pc.inventory || [];
+    const w = inv.reduce((a, it) => a + (Number(it.w) || 0) * (Number(it.qty) || 1), 0);
+    const v = inv.reduce((a, it) => a + (Number(it.val) || 0) * (Number(it.qty) || 1), 0);
+    const rows = inv.length ? inv.map((it, i) => `
+      <div class="inv-row">
+        <span class="grow ${it.magic ? "inv-magic" : ""}" title="${esc(it.note || "")}">${it.magic ? "✨ " : ""}${esc(it.name)}${(Number(it.qty) || 1) > 1 ? ` ×${it.qty}` : ""}</span>
+        <span class="tiny muted">${Number(it.w) || 0} kg</span>
+        <span class="tiny muted">${Number(it.val) || 0} po</span>
+        <button class="small ghost icon danger" data-inv-del="${i}" title="Retirer">✕</button>
+      </div>`).join("") : '<div class="tiny muted">Vide — butinez, fouillez, marchandez !</div>';
+    const cap = ((pc.abilities && pc.abilities.for ? pc.abilities.for : 10) * 7.5);
+    return `
+      <div class="card mt" id="inv-card">
+        <div class="row-between"><div class="tiny muted">🎒 Inventaire <span class="muted tiny">(${w} kg · ${v} po · capacité ${cap} kg${w > cap ? "" : ""})</span></div>
+          <button class="small" id="inv-add" title="Ajouter un objet (butin, équipement, objet magique)">+ Objet</button></div>
+        ${w > cap ? '<div class="badge red mt" style="display:inline-block">⚠️ Trop lourd ! Dépassez la capacité de portage (FOR × 7,5 kg)</div>' : ""}
+        <div id="inv-list">${rows}</div>
+      </div>`;
+  }
+
+  function bindV18Cards(content, pc) {
+    /* Conditions du personnage */
+    const condAdd = content.querySelector("#pc-cond-add");
+    if (condAdd) condAdd.addEventListener("click", () => {
+      const sel = content.querySelector("#pc-cond-sel");
+      const c = sel ? sel.value : null;
+      if (!c) return;
+      pc.conditions = pc.conditions || [];
+      if (!pc.conditions.includes(c)) {
+        pc.conditions.push(c);
+        const fx = GameRules.condFx([c]);
+        const eff = fx.attack === "dis" ? "désavantage aux attaques" : fx.speedMul === 0 ? "vitesse à 0" : "effets appliqués";
+        chronDeath(`${pc.name} est désormais « ${c} » (${eff})`);
+        toast(`⚠️ Condition ajoutée : ${c} — ${eff}`, "error");
+      }
+      Store.save(); renderMain();
+    });
+    content.querySelectorAll("[data-pc-cond-del]").forEach(b => b.addEventListener("click", () => {
+      pc.conditions = (pc.conditions || []).filter(x => x !== b.dataset.pcCondDel);
+      Store.save(); renderMain();
+    }));
+    /* Inventaire */
+    content.querySelectorAll("[data-inv-del]").forEach(b => b.addEventListener("click", () => {
+      pc.inventory = pc.inventory || [];
+      pc.inventory.splice(+b.dataset.invDel, 1);
+      Store.save(); renderMain();
+    }));
+    const invAdd = content.querySelector("#inv-add");
+    if (invAdd) invAdd.addEventListener("click", () => {
+      const bd = openModal("🎒 Ajouter un objet", `
+        <div class="grid-2">
+          <div class="field"><label>Nom</label><input id="iv-name" placeholder="Épée courte"></div>
+          <div class="field"><label>Quantité</label><input id="iv-qty" type="number" min="1" value="1"></div>
+          <div class="field"><label>Poids total (kg)</label><input id="iv-w" type="number" min="0" step="0.1" value="0"></div>
+          <div class="field"><label>Valeur (po)</label><input id="iv-val" type="number" min="0" value="0"></div>
+        </div>
+        <div class="field mt"><label>Détails</label><input id="iv-note" placeholder="Magique ? Propriétés ?"></div>
+        <label class="toggle mt"><input type="checkbox" id="iv-magic"> <span>✨ Objet magique</span></label>
+      `);
+      const ok = bd.querySelector(".modal-actions button");
+      const add = document.createElement("button");
+      add.className = "primary"; add.textContent = "Ajouter";
+      add.addEventListener("click", () => {
+        const name = bd.querySelector("#iv-name").value.trim();
+        if (!name) { toast("Donnez un nom à l'objet", "error"); return; }
+        pc.inventory = pc.inventory || [];
+        pc.inventory.push({
+          id: Store.uid("inv"), name,
+          qty: Math.max(1, +bd.querySelector("#iv-qty").value || 1),
+          w: Math.max(0, +bd.querySelector("#iv-w").value || 0),
+          val: Math.max(0, +bd.querySelector("#iv-val").value || 0),
+          magic: bd.querySelector("#iv-magic").checked,
+          note: bd.querySelector("#iv-note").value,
+        });
+        chronDeath(`🎒 ${pc.name} obtient : ${name}`);
+        bd.remove();
+        Store.save(); renderMain();
+      });
+      ok.parentNode.insertBefore(add, ok);
+    });
+  }
+
   /* ===== v17 — Agonie, inspiration, épuisement, niveau, appels aux dés ===== */
 
   function chronDeath(text) {
@@ -530,7 +721,7 @@ ${listIconHTML(pc, "🧝")}
       const call = session.diceCall;
       if (!call || !call.open) return;
       const mods = GameRules.diceCallMods(pc, call);
-      const r = Dice.d20(call.mode || "normal");
+      const r = Dice.d20(mods.mode || call.mode || "normal");
       const total = r.kept + mods.mod;
       const pass = call.dd ? total >= call.dd : null;
       call.results = call.results || {};
@@ -592,10 +783,18 @@ ${listIconHTML(pc, "🧝")}
                 <span class="badge ${((pc.exhaustion || 0) > 0) ? "red" : ""}" title="${((window.GameRules && GameRules.EXHAUSTION_LEVELS[pc.exhaustion || 0]) || "Aucun effet")}">😵 Épuisement ${pc.exhaustion || 0}/6</span>
                 <button class="small icon" id="pc-exh-plus" title="Augmenter l'épuisement">+</button>
               </div>
+              <div class="row mt" style="gap:4px;flex-wrap:wrap" id="pc-conds">
+                ${(pc.conditions || []).map(c => `<span class="cond-chip">${esc(c)} <button class="chip-x" data-pc-cond-del="${esc(c)}" title="Retirer cet état">✕</button></span>`).join("") || '<span class="tiny muted">Aucune condition</span>'}
+              </div>
+              <div class="row mt" style="gap:6px">
+                <select id="pc-cond-sel" class="small" style="flex:1">${(typeof CONDITIONS !== "undefined" ? CONDITIONS : []).map(c => `<option>${esc(c)}</option>`).join("")}</select>
+                <button class="small" id="pc-cond-add" title="Ajoute l'état : ses effets s'appliquent automatiquement (désavantage, vitesse…)">+ État</button>
+              </div>
             </div>
           </div>
           ${pc.hpCurrent <= 0 && !pc.dead ? deathCardHTML(pc) : ""}
           <div class="card mt" id="slots-card">${slotsCardHTML(pc)}</div>
+          ${inventoryCardHTML(pc)}
           <div class="card mt" id="fx-card">
             <div class="tiny muted">✨ Effets actifs <span class="muted tiny">(décomptés à chaque round par le MJ)</span></div>
             <div id="fx-list" class="mt"></div>
@@ -609,15 +808,6 @@ ${listIconHTML(pc, "🧝")}
         <div class="panel">
           <h3>Compétences</h3>
           <div id="skills-list"></div>
-          <h3 class="mt">🎒 Sac &amp; poids</h3>
-          <div id="inv-list"></div>
-          <div class="row mt">
-            <input id="inv-name" placeholder="Objet" style="flex:1" maxlength="40">
-            <input id="inv-qty" type="number" min="1" value="1" style="width:64px" title="Quantité">
-            <input id="inv-w" type="number" min="0" step="0.1" value="1" style="width:80px" title="Poids unitaire (kg)">
-            <button class="small primary" id="inv-add">+ Ajouter</button>
-          </div>
-          <div class="tiny mt" id="inv-total"></div>
           <h3 class="mt">Équipement (SRD 5.1)</h3>
           <div class="row">
             <div class="field" style="flex:1;min-width:180px"><label>Armure</label>
@@ -667,7 +857,7 @@ ${listIconHTML(pc, "🧝")}
         pc.skills[sk.name] = e.target.checked; Store.save(); renderSheet(content, pc);
       });
       row.querySelector("[data-roll]").addEventListener("click", () => {
-        const r = Dice.d20();
+        const r = Dice.d20((window.GameRules && GameRules.condFx(pc.conditions || []).checkDis) ? "desavantage" : "normal");
         DM.addRollLog(pc.name, `${sk.name} (d20${Dice.fmtMod(total)})`, { total: r.kept + total, detail: `${r.kept}${Dice.fmtMod(total)}` }, r.kept === 20, r.kept === 1);
         toast(`${sk.name} : ${r.kept} ${Dice.fmtMod(total)} = ${r.kept + total}`);
         renderRollLog(content.querySelector(".roll-log"));
@@ -678,7 +868,7 @@ ${listIconHTML(pc, "🧝")}
     content.querySelectorAll("[data-check]").forEach(b => b.addEventListener("click", () => {
       const key = b.dataset.check;
       const total = mod(key);
-      const r = Dice.d20();
+      const r = Dice.d20((window.GameRules && GameRules.condFx(pc.conditions || []).checkDis) ? "desavantage" : "normal");
       DM.addRollLog(pc.name, `Jet de ${ABILITIES.find(a => a.key === key).name}`, { total: r.kept + total, detail: `${r.kept}${Dice.fmtMod(total)}` }, r.kept === 20, r.kept === 1);
       toast(`${ABILITIES.find(a => a.key === key).name} : ${r.kept} ${Dice.fmtMod(total)} = ${r.kept + total}`);
     }));
@@ -692,6 +882,7 @@ ${listIconHTML(pc, "🧝")}
         syncHpToCombat(pc); Store.save(); renderMain(); return;
       }
       pc.hpCurrent = Math.max(0, pc.hpCurrent - 1);
+      if (pc.concentration) checkConcentrationDamage(pc, 1);
       syncHpToCombat(pc); Store.save(); renderMain();
     });
     content.querySelector("#pc-hp-plus").addEventListener("click", () => {
@@ -705,6 +896,7 @@ ${listIconHTML(pc, "🧝")}
     });
     bindSlotsCard(content, pc);
     bindV17Cards(content, pc);
+    bindV18Cards(content, pc);
     content.querySelector("#pc-rest-short").addEventListener("click", () => {
       pc.effects = pc.effects || [];
       if (window.SpellLibrary && SpellLibrary.casterType(pc.className) === "pact") { pc.slotUsed = {}; }
@@ -767,44 +959,7 @@ ${listIconHTML(pc, "🧝")}
       toast("✨ Effet ajouté : " + name);
     });
     renderFx();
-    const renderInv = () => {
-      const el = content.querySelector("#inv-list");
-      if (!el) return;
-      el.innerHTML = pc.inventory.length ? "" : `<span class="tiny muted">Sac vide</span>`;
-      pc.inventory.forEach((it, i) => {
-        const row = document.createElement("div");
-        row.className = "skill-row";
-        row.innerHTML = `<span class="grow">${esc(it.name)} <span class="badge blue">×${it.qty}</span> <span class="muted tiny">${(it.qty * (it.w || 0)).toFixed(1)} kg</span></span>`;
-        const minus = document.createElement("button");
-        minus.className = "small ghost icon"; minus.textContent = "−";
-        minus.title = "Retirer 1";
-        minus.addEventListener("click", () => { it.qty = Math.max(1, it.qty - 1); Store.save(); renderInv(); });
-        const plus = document.createElement("button");
-        plus.className = "small ghost icon"; plus.textContent = "+";
-        plus.title = "Ajouter 1";
-        plus.addEventListener("click", () => { it.qty += 1; Store.save(); renderInv(); });
-        const del = document.createElement("button");
-        del.className = "small ghost icon"; del.textContent = "✕"; del.title = "Jeter";
-        del.addEventListener("click", () => { pc.inventory.splice(i, 1); Store.save(); renderInv(); });
-        row.appendChild(minus); row.appendChild(plus); row.appendChild(del);
-        el.appendChild(row);
-      });
-      const total = pc.inventory.reduce((a, it) => a + it.qty * (it.w || 0), 0);
-      const cap = (pc.abilities && pc.abilities.for ? pc.abilities.for : 10) * 7.5;
-      const totEl = content.querySelector("#inv-total");
-      if (totEl) totEl.innerHTML = `Poids total : <strong>${total.toFixed(1)} kg</strong> / capacité ${cap} kg` + (total > cap ? ` <span class="badge red">Trop lourd !</span>` : "");
-    };
-    content.querySelector("#inv-add").addEventListener("click", () => {
-      const name = content.querySelector("#inv-name").value.trim();
-      const qty = Math.max(1, parseInt(content.querySelector("#inv-qty").value, 10) || 1);
-      const w = Math.max(0, parseFloat(content.querySelector("#inv-w").value) || 0);
-      if (!name) { toast("Donnez un nom à l'objet", "error"); return; }
-      pc.inventory.push({ id: Store.uid("it"), name, qty, w });
-      content.querySelector("#inv-name").value = "";
-      Store.save(); renderInv();
-      toast("🎒 Objet ajouté : " + name);
-    });
-    renderInv();
+    /* v18 : l'inventaire complet (poids, valeur, objets magiques) vit dans la carte #inv-card ci-dessus. */
 
     const syncAc = () => {
       pc.ac = armorAC(pc);
@@ -1174,7 +1329,8 @@ ${listIconHTML(pc, "🧝")}
   function renderCombatOverview(pc) {
     const cur = session.combatants[session.combat.turnIndex];
     const myTurnPc = cur && cur.characterId === charId ? session.characters.find(p => p.id === charId) : null;
-    const budget = myTurnPc ? speedToCells(myTurnPc.speed) - (cur.moveUsed || 0) : 0;
+    const spdMul = (window.GameRules && GameRules.condFx(myTurnPc && myTurnPc.conditions || []).speedMul) || 1;
+    const budget = myTurnPc ? Math.floor(speedToCells(myTurnPc.speed) * spdMul) - (cur.moveUsed || 0) : 0;
     const mCur = session.maps.find(mp => mp.id === session.activeMapId) || session.maps[0];
     const meTok = pc && mCur ? session.tokens.find(t => t.characterId === pc.id && t.mapId === mCur.id) : null;
     const targets = meTok && mCur ? session.tokens.filter(t => t.mapId === mCur.id && t.kind === "monster" && !t.hidden && (t.hp || 0) > 0 && Math.max(Math.abs(t.x - meTok.x), Math.abs(t.y - meTok.y)) <= 1) : [];
@@ -1812,8 +1968,10 @@ ${listIconHTML(c, "👤")}
       row.innerHTML = `
         <div class="grow"><strong>${esc(sp.name)}</strong> <span class="badge purple">Niv ${sp.level}</span>
           <div class="tiny muted">${esc(sp.note || "")}</div></div>
+        <button class="small primary" data-cast="1" title="Lancer : dépense un emplacement, jette l'attaque ou impose la sauvegarde (DD), applique les dégâts — concentration suivie automatiquement">🎲 Lancer</button>
         <button class="small ghost icon danger" data-del="1">✕</button>
       `;
+      row.querySelector("[data-cast]").addEventListener("click", () => castSpell(pc, sp, () => { Store.save(); renderSpells(content, pc); }));
       row.querySelector("[data-del]").addEventListener("click", () => {
         pc.spells.splice(i, 1); Store.save(); renderSpells(content, pc);
       });

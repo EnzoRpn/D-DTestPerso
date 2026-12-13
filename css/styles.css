@@ -1336,3 +1336,10 @@ button.icon { min-width: 26px; min-height: 26px; }
 @media (prefers-reduced-motion: reduce) {
   .modal, .modal-backdrop, .toast { animation: none; }
 }
+
+/* v18 — inventaire & sorts */
+.inv-row { display: flex; align-items: center; gap: .5rem; padding: .3rem 0; border-bottom: 1px dashed var(--border); }
+.inv-row:last-child { border-bottom: none; }
+.inv-magic { color: var(--gold, #c9a227); font-weight: 600; }
+#inv-list { margin-top: .4rem; }
+[data-cast] { white-space: nowrap; }

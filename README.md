@@ -160,6 +160,17 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 
 **[Télécharger le tutoriel complet (PDF, 20 pages)](docs/TUTORIEL-Griffes-et-Sortileges-v14.pdf)** — guide détaillé côté Maître du Jeu et côté joueurs : installation, mises à jour, accès distant (Cloudflare), création de personnage, atelier de carte, combat, musiques & ambiances, dépannage.
 
+## Nouveautés v18.0 — L'Atelier du Destin
+
+| Fonction | Détail |
+|---|---|
+| Sorts en 1 clic | Bouton 🎲 sur chaque sort : dépense un emplacement, jette l'attaque (modificateur d'incantation + maîtrise) ou impose la sauvegarde (DD = 8 + maîtrise + caractéristique magique), applique les dégâts (doublés sur critique). |
+| Concentration | Sorts concentrés suivis automatiquement : la concentration est testée (CON, DD 10) quand le personnage subit des dégâts et se brise en cas d'échec. |
+| Conditions automatisées | Les 13 états officiels ont des effets réels : Poisonné/À terre = désavantage aux attaques et tests, Invisible = avantage, À terre/Paralysé/Entravé = vitesse à 0, sauvegardes de DEX pénalisées… appliqués aux attaques du MJ, aux jets des joueurs et aux appels aux dés. |
+| Générateur de donjon | Bouton 🏰 dans les outils de carte : génère 1 à 3 étages (salles, couloirs, portes ouvrables, escaliers), y place des créatures SRD adaptées au niveau du groupe et des coffres au trésor. |
+| Inventaire | Carte 🎒 sur la fiche : objets (quantité, poids, valeur, objet magique ✨), poids et valeur totaux, ajout/retrait en un clic, entrée dans la chronique. |
+| Statistiques de campagne | Onglet Dés MJ : jets totaux, taux de critiques et d'échecs critiques par joueur, morts, repos, XP accordés, donjons générés et appels aux dés. |
+
 ## Nouveautés v17.0 — Gameplay : Les Rouages du Destin
 
 | Fonction | Détail |
@@ -354,7 +365,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v17.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v18.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

@@ -217,6 +217,7 @@ const DM = (() => {
           <div class="toolbar" id="token-toolbar" style="margin-bottom:.6rem">
             <button class="small" id="btn-encounter" title="Génère des créatures adaptées au niveau du groupe, placées aléatoirement">🎲 Rencontre aléatoire</button>
             <button class="small" id="btn-treasure" title="Tire un trésor selon le FP et place un coffre à butin">💰 Trésor &amp; butin</button>
+            <button class="small" id="btn-dungeon" title="Génère un donjon complet : salles, couloirs, portes, monstres adaptés au niveau et coffres au trésor">🏰 Générer un donjon</button>
           </div>
           <div class="zoom-ctl">
             <button data-zoom="out" title="Dézoomer la carte">−</button>
@@ -677,6 +678,7 @@ const DM = (() => {
       <button class="small" id="btn-place-prop">🌳 Décor &amp; obstacles</button>
       <button class="small" id="btn-encounter" title="Génère des créatures adaptées au niveau du groupe, placées aléatoirement">🎲 Rencontre</button>
       <button class="small" id="btn-treasure" title="Tire un trésor selon le FP et place un coffre à butin">💰 Trésor</button>
+      <button class="small" id="btn-dungeon" title="Génère un donjon complet : salles, couloirs, portes, monstres adaptés au niveau et coffres au trésor">🏰 Générer un donjon</button>
       </div>
       <div class="tool-group">
         <span class="tool-group-label">Personnage</span>
@@ -691,6 +693,7 @@ const DM = (() => {
     tb.querySelector("#btn-place-prop").addEventListener("click", openPropsModal);
     tb.querySelector("#btn-encounter").addEventListener("click", randomEncounter);
     tb.querySelector("#btn-treasure").addEventListener("click", openTreasureModal);
+    tb.querySelector("#btn-dungeon").addEventListener("click", () => openDungeonModal(container.querySelector("#dm-content")));
     tb.querySelector("#quick-pc").addEventListener("change", e => {
       const pc = session.characters.find(c => c.id === e.target.value);
       if (!pc) return;
@@ -2384,9 +2387,18 @@ const DM = (() => {
   function macroAttack(c, mon, atk) {
     const bm = /^\+?(\d+)$/.exec((atk.bonus || "").trim());
     const bonus = bm ? parseInt(bm[1], 10) : 0;
-    const atkRoll = Dice.roll("1d20" + (bonus ? "+" + bonus : ""));
-    const crit = atkRoll.parts.some(p => p.kind === "dice" && p.sides === 20 && p.rolls.includes(20));
-    const fail = atkRoll.parts.some(p => p.kind === "dice" && p.sides === 20 && p.rolls.includes(1));
+    /* v18 : les conditions modifient le jet (Poisonné/À terre = désavantage, Invisible = avantage…) */
+    const fxA = window.GameRules ? GameRules.condFx(c.conditions || []) : { attack: null };
+    const mode = fxA.attack === "adv" ? "avantage" : fxA.attack === "dis" ? "desavantage" : "normal";
+    const nat = Dice.d20(mode);
+    const atkRoll = {
+      total: nat.kept + bonus,
+      detail: nat.rolls.join(", ") + (bonus ? Dice.fmtMod(bonus) : "") + (mode !== "normal" ? ` (${mode})` : ""),
+      parts: [{ kind: "dice", count: nat.rolls.length, sides: 20, rolls: nat.rolls, kept: [nat.kept], dropped: nat.dropped != null ? [nat.dropped] : [], mode }],
+      crit: nat.kept === 20, fail: nat.kept === 1,
+    };
+    const crit = atkRoll.crit;
+    const fail = atkRoll.fail;
     let dmgTxt = "";
     if (atk.damage) {
       const dmg = Dice.roll(atk.damage);
@@ -3002,6 +3014,8 @@ const DM = (() => {
           </div>
           <h3 class="mt">📊 Statistiques de la table</h3>
           <div id="dice-stats" class="mt"></div>
+          <h3 class="mt">🗒️ Statistiques de campagne</h3>
+          <div id="camp-stats" class="mt"></div>
         </div>
         <div class="panel">
           <h3>📅 Calendrier de campagne</h3>
@@ -3049,7 +3063,148 @@ const DM = (() => {
     const notesEl = content.querySelector("#dm-notes");
     notesEl.addEventListener("input", () => { session.notes = notesEl.value; commit(); });
     renderDiceStats(content.querySelector("#dice-stats"));
+    renderCampaignStats(content.querySelector("#camp-stats"));
     bindChatUI(content.querySelector("#dm-chat"), content.querySelector("#dm-chat-input"), content.querySelector("#dm-chat-send"), "MJ");
+  }
+
+  /* ===== v18 — Générateur de donjon & statistiques de campagne ===== */
+
+  function rngFactory(seed) {
+    let s = (seed >>> 0) || 1;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  function genDungeonMap(name, groupLevel, floors, floorIdx, rng) {
+    const cols = 44, rows = 32;
+    const map = Store.createMapObject(name, cols, rows);
+    map.theme = "donjon";
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) map.terrain[MapView.cellKey(x, y)] = "wall";
+    const rooms = [];
+    for (let i = 0; i < 60 && rooms.length < 6 + Math.floor(rng() * 3); i++) {
+      const w = 4 + Math.floor(rng() * 5), h = 3 + Math.floor(rng() * 4);
+      const x = 2 + Math.floor(rng() * (cols - w - 4)), y = 2 + Math.floor(rng() * (rows - h - 4));
+      if (rooms.some(r => x < r.x + r.w + 2 && x + w + 2 > r.x && y < r.y + r.h + 2 && y + h + 2 > r.y)) continue;
+      rooms.push({ x, y, w, h });
+    }
+    const carve = (x, y) => { delete map.terrain[MapView.cellKey(x, y)]; };
+    rooms.forEach(r => { for (let yy = r.y; yy < r.y + r.h; yy++) for (let xx = r.x; xx < r.x + r.w; xx++) carve(xx, yy); });
+    /* Couloirs en L (2 cases de large) entre salles consécutives */
+    const corridorCells = [];
+    for (let i = 1; i < rooms.length; i++) {
+      const a = rooms[i - 1], b = rooms[i];
+      const ax = Math.floor(a.x + a.w / 2), ay = Math.floor(a.y + a.h / 2);
+      const bx = Math.floor(b.x + b.w / 2), by = Math.floor(b.y + b.h / 2);
+      for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++) { carve(x, ay); corridorCells.push([x, ay]); }
+      for (let y = Math.min(ay, by); y <= Math.max(ay, by); y++) { carve(bx, y); corridorCells.push([bx, y]); }
+    }
+    /* Portes : quelques cellules de couloir deviennent des portes (ouvrables) */
+    corridorCells.forEach(([x, y]) => {
+      if (rng() < 0.12) map.terrain[MapView.cellKey(x, y)] = "door";
+    });
+    /* Monstres et trésors */
+    const pool = PRESET_MONSTERS.filter(mon => crNum(mon.cr) <= groupLevel + 1);
+    let monsters = 0, treasures = 0;
+    rooms.forEach((r, idx) => {
+      if (idx === 0) return; /* salle d'arrivée sûre */
+      const n = rng() < 0.65 ? 1 + Math.floor(rng() * 2) : 0;
+      for (let i = 0; i < n && pool.length; i++) {
+        const mon = pool[Math.floor(rng() * pool.length)];
+        const x = r.x + Math.floor(rng() * r.w), y = r.y + Math.floor(rng() * r.h);
+        session.tokens.push({
+          id: Store.uid("tok"), mapId: map.id, x, y,
+          name: mon.name, kind: "monster", hp: mon.hp, maxHp: mon.hp, ac: mon.ac,
+          icon: mon.icon, color: mon.color, size: mon.size === "G" ? 2 : 1, hidden: false,
+          monsterId: mon.id, characterId: null, conditions: [], showHp: false, prop: false, loot: null,
+        });
+        monsters++;
+      }
+      if (rng() < 0.4) {
+        const x = r.x + Math.floor(rng() * r.w), y = r.y + Math.floor(rng() * r.h);
+        session.tokens.push({
+          id: Store.uid("tok"), mapId: map.id, x, y,
+          name: "Coffre au trésor", kind: "prop", hp: 1, maxHp: 1, ac: 99,
+          icon: "💰", color: "#c9a227", size: 1, hidden: false,
+          monsterId: null, characterId: null, conditions: [], showHp: false, prop: true,
+          loot: "Po : " + (groupLevel * 25 + Math.floor(rng() * 50)) + " · objet magique mineur possible",
+        });
+        treasures++;
+      }
+    });
+    /* Escaliers vers l'étage suivant */
+    if (floorIdx < floors - 1 && rooms.length) {
+      const r = rooms[rooms.length - 1];
+      map.terrain[MapView.cellKey(r.x, r.y)] = "escaliers";
+    }
+    return { map, monsters, treasures };
+  }
+
+  function openDungeonModal(content) {
+    openModal("🏰 Générateur de donjon", `
+      <div class="grid-2">
+        <div class="field"><label>Nombre d'étages (1-3)</label><input id="dg-floors" type="number" min="1" max="3" value="1"></div>
+        <div class="field"><label>Niveau du groupe (1-20)</label><input id="dg-lvl" type="number" min="1" max="20" value="3"></div>
+      </div>
+      <p class="tiny muted mt">Génère des salles, couloirs, portes, des créatures adaptées au niveau du groupe (bestiaire SRD) et des coffres au trésor. La carte active devient l'étage 1 — les PJ devront être replacés si besoin.</p>
+    `, (modal) => {
+      const ok = document.createElement("button");
+      ok.className = "primary"; ok.textContent = "🏰 Générer";
+      ok.addEventListener("click", () => {
+        const floors = Math.max(1, Math.min(3, +modal.querySelector("#dg-floors").value || 1));
+        const lvl = Math.max(1, Math.min(20, +modal.querySelector("#dg-lvl").value || 3));
+        const rng = rngFactory((Date.now() ^ (Math.random() * 4294967296)) >>> 0);
+        let mons = 0, tres = 0;
+        const firstNew = session.maps.length;
+        for (let i = 0; i < floors; i++) {
+          const res = genDungeonMap(`Donjon — Étage ${i + 1}`, lvl, floors, i, rng);
+          session.maps.push(res.map);
+          mons += res.monsters; tres += res.treasures;
+        }
+        session.activeMapId = session.maps[firstNew].id;
+        chron("🏰", `Donjon généré : ${floors} étage(s), ${mons} créature(s), ${tres} coffre(s) (niveau ${lvl})`);
+        toast(`🏰 Donjon prêt : ${floors} étage(s), ${mons} monstres, ${tres} coffres`);
+        if (window.Sound) { try { Sound.horn(); } catch (e) {} }
+        commit();
+        modal.closest(".modal-backdrop").remove();
+        renderMapTab(content);
+      });
+      modal.querySelector(".modal-actions").prepend(ok);
+    });
+  }
+
+  function renderCampaignStats(el) {
+    if (!el) return;
+    const log = session.diceLog || [];
+    const byWho = {};
+    log.forEach(e => {
+      const w = byWho[e.who] = byWho[e.who] || { n: 0, crit: 0, fail: 0 };
+      w.n++; if (e.crit) w.crit++; if (e.fail) w.fail++;
+    });
+    const total = log.length;
+    const crits = log.filter(e => e.crit).length;
+    const fails = log.filter(e => e.fail).length;
+    const chr = session.chronicle || [];
+    const deaths = chr.filter(c => /MORT|est mort/.test(c.text)).length;
+    const rests = chr.filter(c => /Repos long|Repos court/.test(c.text)).length;
+    const xpGrants = chr.filter(c => /XP/.test(c.text)).length;
+    const dungeons = chr.filter(c => /Donjon généré/.test(c.text)).length;
+    const calls = chr.filter(c => /Appel aux dés/.test(c.text)).length;
+    el.innerHTML = `
+      <div class="grid-3">
+        <div class="card"><div class="tiny muted">🎲 Jets de dés</div><strong>${total}</strong> <span class="tiny muted">· ⭐ ${crits} crit · 💀 ${fails} éch. crit</span></div>
+        <div class="card"><div class="tiny muted">☠️ Morts / 🛏️ Repos</div><strong>${deaths}</strong> <span class="tiny muted">· ${rests} repos</span></div>
+        <div class="card"><div class="tiny muted">🏅 XP · 🏰 Donjons · 📣 Appels</div><strong>${xpGrants}</strong> <span class="tiny muted">· ${dungeons} · ${calls}</span></div>
+      </div>
+      ${Object.keys(byWho).length
+        ? `<div class="mt">${Object.entries(byWho).sort((a, b) => b[1].n - a[1].n).slice(0, 6).map(([who, w]) => `
+            <div class="stats-row"><strong>${esc(who)}</strong>
+              <div class="grow tiny muted">${w.n} jets · ${Math.round(100 * w.crit / Math.max(1, w.n))}% critiques</div>
+              ${w.crit ? `<span class="badge gold">⭐ ${w.crit}</span>` : ""}
+              ${w.fail ? `<span class="badge">💀 ${w.fail}</span>` : ""}</div>`).join("")}</div>`
+        : `<div class="tiny muted mt">Les lancers, morts, repos, XP et donjons alimentent ce tableau de bord.</div>`}
+    `;
   }
 
   /* ===== v17 — Appels aux dés & personnages à terre ===== */
@@ -3305,7 +3460,8 @@ const DM = (() => {
       try {
         const hashParts = (location.hash || "").replace(/^#\//, "").split("/").filter(Boolean);
         const sid = hashParts[1];
-        if (sid && window.Store) session = Store.getSession(sid);
+        /* Store est une const lexicale (jamais exposée sur window) */
+        if (sid && typeof Store !== "undefined") session = Store.getSession(sid);
       } catch (e) {}
       if (!session) return;
     }
