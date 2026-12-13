@@ -8,7 +8,7 @@ const MapView = (() => {
 
   /* Thèmes visuels des cartes (textures procédurales) */
   const THEMES = {
-    donjon: { name: "🏰 Donjon", floor: "#26201a", floor2: "#2b241c", wall: "#5a4a38", wallTop: "#75604a", grid: "rgba(217,164,65,.09)", tex: "tex-donjon" },
+    donjon: { name: "🏰 Donjon", floor: "#1a2030", floor2: "#1f2637", wall: "#39415e", wallTop: "#4c5680", grid: "rgba(150,170,255,.10)", tex: "tex-donjon" },
     plaine: { name: "🌿 Plaine", floor: "#2f4a26", floor2: "#365429", wall: "#4a3a26", wallTop: "#5d4b32", grid: "rgba(255,255,255,.05)", tex: "tex-plaine" },
     caverne: { name: "🕸️ Caverne", floor: "#1d1a22", floor2: "#232030", wall: "#3a3444", wallTop: "#4c4458", grid: "rgba(160,140,200,.07)", tex: "tex-caverne" },
     desert: { name: "🏜️ Désert", floor: "#6b5a34", floor2: "#776438", wall: "#8a7040", wallTop: "#a08652", grid: "rgba(255,255,255,.06)", tex: "tex-desert" },

@@ -160,6 +160,21 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 
 **[Télécharger le tutoriel complet (PDF, 20 pages)](docs/TUTORIEL-Griffes-et-Sortileges-v14.pdf)** — guide détaillé côté Maître du Jeu et côté joueurs : installation, mises à jour, accès distant (Cloudflare), création de personnage, atelier de carte, combat, musiques & ambiances, dépannage.
 
+## Nouveautés v16.0 — Refonte : Le Sanctum Nocturne
+
+Une refonte visuelle complète : l'application quitte la vieille taverne pour un sanctuaire arcanique nocturne. Mêmes fonctionnalités, nouvelle âme.
+
+| Domaine | Changement |
+|---|---|
+| Ambiance | Ciel de nébuleuse étoilée, aurores arcaniques violettes et cyanes animées, feux follets dorés qui s'élèvent dans la page |
+| Surfaces | Panneaux et fenêtres en verre dépoli (glassmorphism) aux lueurs violettes ; dock de verre flottant pour la barre supérieure |
+| Typographie | Titres en **Cinzel Decorative** (dégradé d'or lunaire), textes en **Spectral** — signature visuelle entièrement renouvelée |
+| Écran d'ouverture | Portail nocturne : cercle de runes gravées en rotation lente derrière le dragon, feux follets arcaniques, barre de chargement aurore |
+| Bannière d'accueil | Nouvelle illustration nocturne (château sous la lune, montagnes, brume) |
+| Table de jeu | Carte encadrée d'obsidienne étoilée, thème **Donjon** redessiné en pierre froide, accents violets (sélection, outils, zoom) |
+| Détails | Sélection de texte violette, barres de défilement thémées, couronnes lumineuses au focus, liens et pastilles de conditions en violet de mage |
+| Accessibilité conservée | Contrastes AA revérifiés, focus visible, Échap dans les fenêtres, `prefers-reduced-motion` coupe aurores et feux follets |
+
 ## Nouveautés v15.1 — Passe design & accessibilité
 
 | Amélioration | Détail |
@@ -327,7 +342,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v15.1**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v16.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

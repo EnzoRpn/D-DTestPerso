@@ -202,7 +202,7 @@ window.showDice3D = function (roll) {
         <div id="backups-list"></div>
       </div>
       <div class="app-footer">
-        🐉 Griffes &amp; Sortilèges — v15.1 · Icônes de jeu par
+        🐉 Griffes &amp; Sortilèges — v16.0 · Icônes de jeu par
         <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0) ·
         Illustrations générées par IA · Règles inspirées du SRD 5.1 (CC BY 4.0) ·
         <span id="sync-indicator" title="Lancez « node server.js » pour synchroniser plusieurs appareils en temps réel">📱 Multi-appareils : inactif</span>
@@ -431,7 +431,32 @@ window.showDice3D = function (roll) {
     if (typeof requestIdleCallback === "function") requestIdleCallback(load, { timeout: 4000 });
     else setTimeout(load, 2500);
   }
+  function initAmbientFX() {
+    try {
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      let box = document.getElementById("ambient-fx");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "ambient-fx";
+        box.setAttribute("aria-hidden", "true");
+        document.body.appendChild(box);
+      }
+      const N = 22;
+      for (let i = 0; i < N; i++) {
+        const w = document.createElement("span");
+        w.className = "wisp";
+        w.style.setProperty("--x", (Math.random() * 100).toFixed(1) + "%");
+        w.style.setProperty("--d", (10 + Math.random() * 14).toFixed(1) + "s");
+        w.style.setProperty("--delay", (-Math.random() * 20).toFixed(1) + "s");
+        w.style.setProperty("--s", (0.4 + Math.random() * 1.6).toFixed(2));
+        w.style.setProperty("--o", (0.35 + Math.random() * 0.55).toFixed(2));
+        w.style.setProperty("--sway", String(Math.round((Math.random() * 90 - 45))));
+        box.appendChild(w);
+      }
+    } catch (e) { /* jamais bloquant */ }
+  }
   prefetchAssets();
+  initAmbientFX();
   setTimeout(hideSplash, 350);
   document.getElementById("brand").addEventListener("click", () => { location.hash = "#/"; });
   window.addEventListener("hashchange", route);

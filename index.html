@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Griffes &amp; Sortilèges — Gestionnaire de sessions D&D</title>
 <link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/theme-nuit.css">
 <link rel="icon" type="image/svg+xml" href="assets/icons/dragon.svg">
 <link rel="preload" href="assets/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/cinzel-decorative.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/spectral-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/imfell-normal.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
@@ -16,10 +19,12 @@
   <div class="splash-inner">
     <div class="splash-dragon">🐉</div>
     <h1 class="splash-title">Griffes &amp; Sortilèges</h1>
-    <p class="splash-sub">La table où naissent les légendes</p>
+    <p class="splash-sub">Le sanctuaire où les légendes s'éveillent</p>
     <div class="splash-bar"><div></div></div>
   </div>
 </div>
+<div class="aurora-field" aria-hidden="true"><i class="au au1"></i><i class="au au2"></i><i class="au au3"></i></div>
+<div id="ambient-fx" aria-hidden="true"></div>
 <header class="topbar">
   <div class="topbar-brand" id="brand">
     <span class="brand-icon">🐉</span>
@@ -33,7 +38,7 @@
   <button class="icon" id="btn-help" title="Aide & raccourcis" aria-label="Aide et raccourcis clavier">❓</button>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#14100c">
-  <span class="version-badge" id="app-version" title="Version de l'application — si vous ne voyez pas ce badge, vous êtes sur une ancienne copie (videz le cache avec Ctrl+F5)">v15.1</span>
+  <span class="version-badge" id="app-version" title="Version de l'application — si vous ne voyez pas ce badge, vous êtes sur une ancienne copie (videz le cache avec Ctrl+F5)">v16.0</span>
 </header>
 
 <main id="app"></main>

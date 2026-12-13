@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640">
+<g fill="none" stroke="#c9a24b" opacity="0.55">
+  <circle cx="320" cy="320" r="300" stroke-width="2.5"/>
+  <circle cx="320" cy="320" r="286" stroke-width="1" stroke-dasharray="4 10"/>
+  <circle cx="320" cy="320" r="242" stroke-width="1" opacity="0.5"/>
+  <polygon points="320.0,78.0 529.6,441.0 110.4,441.0" stroke-width="1.2" opacity="0.45"/>
+  <polygon points="320.0,562.0 110.4,199.0 529.6,199.0" stroke-width="1.2" opacity="0.45"/>
+</g>
+<g fill="#e7c877" font-size="34" font-family="serif" text-anchor="middle" opacity="0.85">
+  <text x="320.0" y="54.0" transform="rotate(0.0 320.0 54.0)">ᚠ</text>
+<text x="388.8" y="63.1" transform="rotate(15.0 388.8 63.1)">ᚢ</text>
+<text x="453.0" y="89.6" transform="rotate(30.0 453.0 89.6)">ᚦ</text>
+<text x="508.1" y="131.9" transform="rotate(45.0 508.1 131.9)">ᚨ</text>
+<text x="550.4" y="187.0" transform="rotate(60.0 550.4 187.0)">ᚱ</text>
+<text x="576.9" y="251.2" transform="rotate(75.0 576.9 251.2)">ᚲ</text>
+<text x="586.0" y="320.0" transform="rotate(90.0 586.0 320.0)">ᚷ</text>
+<text x="576.9" y="388.8" transform="rotate(105.0 576.9 388.8)">ᚹ</text>
+<text x="550.4" y="453.0" transform="rotate(120.0 550.4 453.0)">ᚺ</text>
+<text x="508.1" y="508.1" transform="rotate(135.0 508.1 508.1)">ᚾ</text>
+<text x="453.0" y="550.4" transform="rotate(150.0 453.0 550.4)">ᛁ</text>
+<text x="388.8" y="576.9" transform="rotate(165.0 388.8 576.9)">ᛃ</text>
+<text x="320.0" y="586.0" transform="rotate(180.0 320.0 586.0)">ᛇ</text>
+<text x="251.2" y="576.9" transform="rotate(195.0 251.2 576.9)">ᛈ</text>
+<text x="187.0" y="550.4" transform="rotate(210.0 187.0 550.4)">ᛉ</text>
+<text x="131.9" y="508.1" transform="rotate(225.0 131.9 508.1)">ᛊ</text>
+<text x="89.6" y="453.0" transform="rotate(240.0 89.6 453.0)">ᛏ</text>
+<text x="63.1" y="388.8" transform="rotate(255.0 63.1 388.8)">ᛒ</text>
+<text x="54.0" y="320.0" transform="rotate(270.0 54.0 320.0)">ᛖ</text>
+<text x="63.1" y="251.2" transform="rotate(285.0 63.1 251.2)">ᛗ</text>
+<text x="89.6" y="187.0" transform="rotate(300.0 89.6 187.0)">ᛚ</text>
+<text x="131.9" y="131.9" transform="rotate(315.0 131.9 131.9)">ᛜ</text>
+<text x="187.0" y="89.6" transform="rotate(330.0 187.0 89.6)">ᛞ</text>
+<text x="251.2" y="63.1" transform="rotate(345.0 251.2 63.1)">ᛟ</text>
+</g>
+</svg>
