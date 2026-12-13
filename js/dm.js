@@ -179,6 +179,7 @@ const DM = (() => {
               <button class="small" id="btn-invite" title="Inviter des joueurs : copiez le lien de la campagne">🔗 Inviter</button>
               <button class="small" id="dm-voice" title="Vocal de table (expérimental) — audio pair-à-pair entre les appareils connectés à la campagne">🎙️ Vocal</button>
               <button class="small" id="btn-fullscreen" title="Plein écran (afficher la table)">⛶️</button>
+              <button class="small" id="btn-table" title="Mode Table (v20) : carte plein cadre + ordre d'initiative en bandeau, conçu pour l'écran posé sur la table">🖥️ Table</button>
               <button class="small danger" id="btn-del-map" title="Supprimer">🗑️</button>
             </div>
           </div>
@@ -209,6 +210,11 @@ const DM = (() => {
               </label>
               <label class="field toggle" title="Vision et éclairage dynamiques des PJ"><input type="checkbox" id="map-light" ${(m.light !== false) ? "checked" : ""}>
                 <span>🕯️ Éclairage</span>
+              </label>
+              <label class="field"><span>🎭 Scène</span>
+                <select id="map-scene" title="Ambiance vivante de la table : particules + teinte, visibles par tous les écrans (v20)">
+                  ${(window.Scenes ? Scenes.LIST : [{ key: "off", name: "— Aucune —" }]).map(s => `<option value="${s.key}" ${(session.scene || "off") === s.key ? "selected" : ""}>${s.name}</option>`).join("")}
+                </select>
               </label>
             </div>
           </div>
@@ -267,6 +273,13 @@ const DM = (() => {
       m.weather = e.target.value; commit();
       MapView.renderWeather(els.weatherLayer, m);
     });
+    /* v20 — scène d'ambiance vivante (particules + teinte, synchronisée) */
+    const sceneSel = content.querySelector("#map-scene");
+    if (sceneSel) sceneSel.addEventListener("change", e => {
+      if (window.Scenes) Scenes.set(session, e.target.value);
+      updateTableHud();
+      toast("🎭 Scène appliquée pour toute la table : " + e.target.selectedOptions[0].textContent);
+    });
     content.querySelector("#map-bg").addEventListener("change", e => {
       if (e.target.value === "__custom") { content.querySelector("#map-bg-file").click(); return; }
       m.bg = e.target.value || null; m.bgUrl = null; commit(); redraw();
@@ -306,6 +319,8 @@ const DM = (() => {
       }
     });
     content.querySelector("#btn-fullscreen").addEventListener("click", toggleFullscreen);
+    /* v20 — Mode Table : plein cadre pour l'écran posé sur la table */
+    content.querySelector("#btn-table")?.addEventListener("click", toggleTableMode);
     content.querySelector("#btn-invite").addEventListener("click", openInviteModal);
 
     const vBtn = content.querySelector("#dm-voice");
@@ -655,6 +670,8 @@ const DM = (() => {
       }
       if (ev.key !== "Escape") return;
       let used = false;
+      /* v20 : Échap quitte d'abord le Mode Table */
+      if (document.body.classList.contains("table-mode")) { toggleTableMode(); ev.preventDefault(); return; }
       if (st.pending) { cancelPending(true); used = true; }
       if (st.multiIds.length) { clearMulti(); renderInspector(); used = true; }
       hideTemplate();
@@ -832,6 +849,47 @@ const DM = (() => {
     if (br) br.addEventListener("click", () => { MapView.zoomReset(); apply(); });
     const fsb = ctl.querySelector("#btn-fs2");
     if (fsb) fsb.addEventListener("click", toggleFullscreen);
+  }
+
+  /* ===== v20 — Mode Table : la carte plein cadre + bandeau d'initiative pour l'écran de table ===== */
+  function toggleTableMode() {
+    const on = !document.body.classList.contains("table-mode");
+    document.body.classList.toggle("table-mode", on);
+    if (on) { buildTableHud(); toast("🖥️ Mode Table : Échap ou le bouton ✕ pour revenir"); }
+    else { const h = document.getElementById("table-hud"); if (h) h.remove(); }
+  }
+
+  function updateTableHud() {
+    if (!document.body.classList.contains("table-mode")) return;
+    buildTableHud();
+  }
+
+  function buildTableHud() {
+    let hud = document.getElementById("table-hud");
+    if (!hud) {
+      hud = document.createElement("div");
+      hud.id = "table-hud";
+      hud.setAttribute("aria-hidden", "false");
+      document.body.appendChild(hud);
+      const close = document.createElement("button");
+      close.id = "table-hud-close";
+      /* × (U+00D7) plutôt que ✕ (U+2715) : présent dans toutes les polices système */
+      close.textContent = "× Quitter le mode Table";
+      close.addEventListener("click", toggleTableMode);
+      document.body.appendChild(close);
+    }
+    const cbs = (session.combatants || []).slice().sort((a, b) => (b.initiative || 0) - (a.initiative || 0));
+    const cur = (session.combat && session.combat.active && session.combatants[session.combat.turnIndex]) || null;
+    const sceneName = window.Scenes ? (Scenes.LIST.find(s => s.key === (session.scene || "off")) || {}).name || "" : "";
+    hud.innerHTML = `
+      <div class="th-scene">${sceneName && sceneName !== "— Aucune —" ? sceneName : ""}</div>
+      <div class="th-title">${esc(session.name)}</div>
+      <div class="th-init">
+        ${cbs.length ? cbs.map(c => `
+          <span class="th-chip${cur && c.id === cur.id ? " turn" : ""}">
+            <b>${c.initiative != null ? c.initiative : "—"}</b> ${esc(c.name || "?")}${(c.hp != null && c.maxHp) ? `<i>${c.hp}/${c.maxHp}</i>` : ""}
+          </span>`).join("") : `<span class="th-empty">Lancez l'initiative dans l'onglet ⚔️ Combat pour l'afficher ici</span>`}
+      </div>`;
   }
 
   function toggleFullscreen() {

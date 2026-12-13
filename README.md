@@ -160,6 +160,17 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 
 **[Télécharger le tutoriel complet (PDF, 20 pages)](docs/TUTORIEL-Griffes-et-Sortileges-v14.pdf)** — guide détaillé côté Maître du Jeu et côté joueurs : installation, mises à jour, accès distant (Cloudflare), création de personnage, atelier de carte, combat, musiques & ambiances, dépannage.
 
+## Nouveautés v20.0 — La Table Vivante
+
+Pensée pour un écran posé au milieu de la table : l'appli devient vivante et lisible d'en face.
+
+| Fonction | Détail |
+|---|---|
+| Mode Table 🖥️ | Bouton « Table » dans l'onglet Carte (MJ) : la carte passe plein cadre, la barre du haut et les panneaux latéraux s'effacent, et un bandeau HUD affiche l'ordre d'initiative avec le tour courant qui pulse — conçu pour être lu depuis l'autre bout de la table. Échap ou ✕ pour revenir. |
+| Scènes d'ambiance 🎭 | Le MJ choisit une scène (Braises de taverne, Brume d'aube, Pluie battante, Neige, Poussière arcanique, Lucioles, Orage lointain, Cendres & braise) : particules animées + teinte d'ambiance sur TOUTES les bornes de la table, synchronisées en temps réel avec la campagne. Canvas léger, en pause quand l'onglet est masqué, coupé si « réduire les animations » est actif. |
+| Théâtre des dés 🎲 | Chaque jet s'affiche en gros : dé d20 qui déroule ses faces, résultat géant, nom du lanceur. Critique = halo doré + onde de choc + fanfare, échec critique = glas. Lisible et audible par toute la table. |
+| Table vivante | Soulignement doré des onglets qui respire, reflet qui balaie les boutons primaires, bordures de panneaux qui s'échauffent au survol, tour d'initiative qui pulse, lueur de braise sous la bannière. Le tout subtil : l'ambiance suit la scène choisie par le MJ. |
+
 ## Nouveautés v19.0 — Refonte visuelle « Le Codex »
 
 | Fonction | Détail |
@@ -377,7 +388,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v19.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v20.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

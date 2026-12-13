@@ -10,7 +10,9 @@
 
 /* ---------- Polices ---------- */
 @font-face { font-family: "Inter"; src: url("../assets/fonts/inter-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "Inter"; src: url("../assets/fonts/inter-500.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+/* Poids 500 : source de repli sur le 400 si le décodage du 500 échoue
+   (robustesse — certains Chromium minimalistes rejettent la face sinon). */
+@font-face { font-family: "Inter"; src: url("../assets/fonts/inter-500.woff2") format("woff2"), url("../assets/fonts/inter-400.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
 @font-face { font-family: "Inter"; src: url("../assets/fonts/inter-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
 @font-face { font-family: "Inter"; src: url("../assets/fonts/inter-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
 @font-face { font-family: "Cinzel"; src: url("../assets/fonts/cinzel.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
@@ -453,3 +455,180 @@ hr { border: none; border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+
+/* ================================================================
+   v20.0 — « La Table Vivante »
+   Scènes d'ambiance, Mode Table, Théâtre des dés, détails vivants
+   ================================================================ */
+
+/* --- Superpositions : le canvas de scène vit AU-DESSUS du fond texturé --- */
+body::before { z-index: -3 !important; }
+body::after { z-index: -2 !important; }
+#scene-canvas { opacity: .85; }
+#scene-tint { mix-blend-mode: screen; }
+
+/* --- Onglets : le soulignement doré respire --- */
+.sheet-tabs button.active::after {
+  content: ""; position: absolute; left: 10%; right: 10%; bottom: -2px; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  background-size: 200% 100%;
+  animation: tabGlow 3.2s ease-in-out infinite;
+}
+.sheet-tabs button { position: relative; }
+@keyframes tabGlow {
+  0%, 100% { background-position: 0% 0; opacity: .75; }
+  50% { background-position: 100% 0; opacity: 1; }
+}
+
+/* --- Boutons primaires : reflet qui balaie au survol --- */
+button.primary, .btn.primary { position: relative; overflow: hidden; }
+button.primary::after, .btn.primary::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -70%; width: 45%;
+  background: linear-gradient(105deg, transparent, rgba(255, 244, 214, 0.28), transparent);
+  transform: skewX(-18deg); transition: left .45s ease; pointer-events: none;
+}
+button.primary:hover::after, .btn.primary:hover::after { left: 130%; }
+
+/* --- Panneaux : la bordure s'échauffe au survol --- */
+.panel { transition: border-color .25s ease, box-shadow .25s ease; }
+.panel:hover { border-color: var(--line-gold); }
+
+/* --- Initiative : le tour courant pulse --- */
+.init-row.current, tr.current, .init-row.turn {
+  box-shadow: inset 3px 0 0 var(--gold);
+  animation: turnPulse 2.2s ease-in-out infinite;
+}
+@keyframes turnPulse {
+  0%, 100% { box-shadow: inset 3px 0 0 rgba(201, 169, 97, .55); }
+  50% { box-shadow: inset 3px 0 0 rgba(232, 205, 139, 1); }
+}
+
+/* --- Bannière d'accueil : lueur de braise animée derrière le titre --- */
+.hero.hero-banner::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 45%;
+  background: radial-gradient(60% 100% at 50% 100%, rgba(255, 138, 60, 0.14), transparent 70%);
+  animation: emberBreath 5.5s ease-in-out infinite; pointer-events: none;
+}
+@keyframes emberBreath {
+  0%, 100% { opacity: .55; }
+  50% { opacity: 1; }
+}
+
+/* ================================================================
+   THÉÂTRE DES DÉS v20 — gros résultat lisible depuis l'autre bout de la table
+   ================================================================ */
+#dice3d-backdrop {
+  position: fixed; inset: 0; z-index: 9999;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(60% 60% at 50% 46%, rgba(8, 6, 3, 0.42), rgba(8, 6, 3, 0.12) 65%, transparent);
+  animation: diceFade .18s ease both; cursor: pointer;
+}
+@keyframes diceFade { from { opacity: 0; } to { opacity: 1; } }
+.dice3d-box {
+  display: flex; flex-direction: column; align-items: center; gap: .5rem;
+  padding: 1.4rem 2.6rem 1.6rem; border-radius: 18px;
+  background: linear-gradient(180deg, rgba(32, 28, 21, .96), rgba(20, 17, 12, .96));
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 244, 214, .07);
+  animation: dicePop .34s cubic-bezier(.2, .9, .3, 1.25) both;
+}
+@keyframes dicePop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.dice3d-who { font: 600 1rem/1 var(--font-ui); color: var(--text-dim); letter-spacing: .02em; }
+.dice3d-die { position: relative; width: 118px; height: 118px; filter: drop-shadow(0 6px 18px rgba(0,0,0,.5)); }
+.dice3d-die svg { width: 100%; height: 100%; }
+.dice3d-die polygon {
+  fill: rgba(41, 36, 27, .92); stroke: var(--gold-deep); stroke-width: 3;
+}
+.dice3d-die.crit polygon { stroke: var(--gold-hi); fill: rgba(59, 46, 20, .95); }
+.dice3d-die.fail polygon { stroke: var(--red); fill: rgba(52, 26, 20, .95); }
+.dice3d-face {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font: 800 2.6rem/1 var(--font-ui); color: var(--text); letter-spacing: -.02em;
+  animation: faceShuffle .07s linear infinite;
+}
+@keyframes faceShuffle { 0% { transform: translateY(-1px); } 50% { transform: translateY(1px); } 100% { transform: translateY(-1px); } }
+.dice3d-total {
+  font: 800 2.5rem/1 var(--font-ui); color: var(--gold-hi); letter-spacing: -.02em;
+  text-shadow: 0 2px 18px rgba(201, 169, 97, .35);
+}
+.dice3d-box.crit .dice3d-total { font-size: 3.2rem; color: #ffe9b0; text-shadow: 0 0 26px rgba(255, 215, 0, .65); }
+.dice3d-box.fail .dice3d-total { color: #e8a394; text-shadow: none; }
+.dice3d-nota { font: 500 .92rem/1.3 var(--font-ui); color: var(--text-dim); text-align: center; max-width: 340px; }
+.dice3d-box.crit .dice3d-nota { color: var(--gold-hi); font-weight: 600; }
+.dice3d-box.fail .dice3d-nota { color: #e8a394; font-weight: 600; }
+.dice3d-box.crit::before {
+  content: ""; position: absolute; inset: -46px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, transparent 55%, rgba(232, 205, 139, .16) 66%, transparent 72%);
+  animation: shockwave 1s ease-out .1s both;
+}
+@keyframes shockwave {
+  0% { transform: scale(.5); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+.dice3d-cube { display: none; }
+
+/* ================================================================
+   MODE TABLE v20 — pour l'écran posé au milieu de la table
+   ================================================================ */
+body.table-mode .topbar { display: none !important; }
+body.table-mode #dice3d-backdrop .dice3d-box { transform: scale(1.25); }
+body.table-mode { font-size: 17.5px; }
+body.table-mode .layout-3col { grid-template-columns: 1fr; gap: 0; }
+body.table-mode .layout-3col > .panel:first-child,
+body.table-mode .layout-3col > #inspector { display: none !important; }
+body.table-mode .layout-3col > .panel {
+  border: none; background: transparent; padding: .4rem; box-shadow: none;
+}
+body.table-mode .panel-title { margin-bottom: .3rem; }
+body.table-mode .panel-title h3 { font-size: 1.35rem; }
+body.table-mode .map-settings,
+body.table-mode #toolbar,
+body.table-mode #token-toolbar,
+body.table-mode .map-frame + .muted.tiny { display: none !important; }
+body.table-mode .map-frame { border-color: var(--line-gold); box-shadow: 0 0 0 1px rgba(201, 169, 97, .12), 0 18px 60px rgba(0, 0, 0, .5); }
+body.table-mode .map-wrap { height: calc(100vh - 190px) !important; }
+body.table-mode .zoom-ctl { position: fixed; right: 14px; bottom: 12px; z-index: 60; opacity: .9; }
+body.table-mode .update-banner { display: none !important; }
+
+/* Bandeau HUD du Mode Table */
+#table-hud {
+  position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+  z-index: 70; display: flex; flex-direction: column; align-items: center; gap: .3rem;
+  padding: .5rem 1.1rem .6rem; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(25, 22, 17, .92), rgba(16, 13, 9, .88));
+  border: 1px solid var(--line-gold);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .55);
+  backdrop-filter: blur(6px);
+  max-width: min(94vw, 1100px);
+}
+#table-hud .th-title { font: 700 1.05rem/1 var(--font-display); color: var(--gold-hi); letter-spacing: .06em; text-transform: uppercase; }
+#table-hud .th-scene { font: 500 .8rem/1 var(--font-ui); color: var(--text-dim); }
+#table-hud .th-init { display: flex; flex-wrap: wrap; gap: .35rem; justify-content: center; margin-top: .2rem; }
+#table-hud .th-chip {
+  display: inline-flex; align-items: center; gap: .35rem;
+  padding: .28rem .6rem; border-radius: 999px;
+  background: var(--panel-3); border: 1px solid var(--line);
+  font: 500 .92rem/1 var(--font-ui); color: var(--text);
+}
+#table-hud .th-chip b { color: var(--gold); font-weight: 700; }
+#table-hud .th-chip i { font-style: normal; color: var(--text-dim); font-size: .78rem; }
+#table-hud .th-chip.turn {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(201, 169, 97, .18), rgba(201, 169, 97, .08));
+  box-shadow: 0 0 14px rgba(201, 169, 97, .35);
+  animation: thTurn 2s ease-in-out infinite;
+}
+@keyframes thTurn {
+  0%, 100% { box-shadow: 0 0 10px rgba(201, 169, 97, .25); }
+  50% { box-shadow: 0 0 20px rgba(232, 205, 139, .5); }
+}
+#table-hud .th-empty { color: var(--text-faint); font: 400 .85rem/1.3 var(--font-ui); }
+#table-hud-close {
+  position: fixed; top: 10px; right: 12px; z-index: 71;
+  padding: .45rem .8rem; border-radius: 10px;
+  background: rgba(25, 22, 17, .92); border: 1px solid var(--line-strong);
+  color: var(--text-dim); font: 500 .85rem/1 var(--font-ui); cursor: pointer;
+}
+#table-hud-close:hover { color: var(--text); border-color: var(--gold); }

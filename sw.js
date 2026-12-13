@@ -1,7 +1,7 @@
 /* ===== sw.js v13 — cache hors-ligne (PWA) =====
    Les fichiers de l'appli sont servis depuis le cache et rafraîchis en tâche de fond ;
    les données (/api/) et les téléversements (/uploads/) restent toujours en ligne. */
-const CACHE = "gs-dnd-v190";
+const CACHE = "gs-dnd-v200";
 const CORE = [
   "./", "./index.html", "./manifest.json",
   "./css/styles.css",
@@ -12,7 +12,7 @@ const CORE = [
     "./assets/img/hero.jpg",
   "./js/data.js", "./js/campaigns.js", "./js/dice.js", "./js/rules.js", "./js/spells.js", "./js/sound.js", "./js/storage.js",
   "./js/sync.js", "./js/auth.js", "./js/map.js", "./js/dm.js", "./js/player.js",
-  "./js/uiicons.js", "./js/voice.js", "./js/app.js",
+  "./js/uiicons.js", "./js/voice.js", "./js/scenes.js", "./js/app.js",
   "./assets/fonts/cinzel.woff2", "./assets/fonts/imfell-normal.woff2",
   "./assets/fonts/imfell-italic.woff2",
   "./assets/textures/parch.jpg", "./assets/textures/wood.jpg",

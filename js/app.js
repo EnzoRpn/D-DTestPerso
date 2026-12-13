@@ -1,25 +1,46 @@
 /* ===== app.js — routeur + accueil ===== */
 "use strict";
 
-/* ===== v10 — dés 3D : overlay animé sur chaque lancer (MJ et joueurs) ===== */
+/* ===== v20 — Théâtre des dés : gros résultat animé + sons, lisible d'en face ===== */
 window.showDice3D = function (roll) {
   try {
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const rm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const cls = roll.crit ? " crit" : roll.fail ? " fail" : "";
+    const who = String(roll.who || "").replace(/</g, "&lt;");
+    const nota = String(roll.notation || "").replace(/</g, "&lt;");
+    /* sons : claquement de dés, puis fanfare / glas */
+    try { if (window.Sound) { if (roll.crit) Sound.crit(); else if (roll.fail) Sound.fail(); else Sound.dice(); } } catch (e) {}
     let back = document.querySelector("#dice3d-backdrop");
     if (back) back.remove();
     back = document.createElement("div");
     back.id = "dice3d-backdrop";
-    const cls = roll.crit ? " crit" : roll.fail ? " fail" : "";
     back.innerHTML = `
-      <div class="dice3d-box${cls}">
-        <div class="dice3d-cube${cls}"><span>?</span></div>
+      <div class="dice3d-box${cls}" role="status" aria-label="${who ? who + " — " : ""}${nota} : ${roll.total}${roll.crit ? " critique" : roll.fail ? " échec critique" : ""}">
+        ${who ? `<div class="dice3d-who">${who}</div>` : ""}
+        <div class="dice3d-die${cls}">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <polygon points="50,3 95,27 95,73 50,97 5,73 5,27" />
+          </svg>
+          <span class="dice3d-face">20</span>
+        </div>
         <div class="dice3d-total">${roll.total}</div>
-        <div class="dice3d-who">${String(roll.notation || "").replace(/</g, "&lt;")}${roll.crit ? " ⭐ critique" : roll.fail ? " 💀 échec critique" : ""}</div>
+        <div class="dice3d-nota">${nota}${roll.crit ? " ⭐ COUP CRITIQUE" : roll.fail ? " 💀 échec critique" : ""}</div>
       </div>`;
     document.body.appendChild(back);
+    /* cadence des faces pendant le lancer, puis le vrai résultat */
+    const face = back.querySelector(".dice3d-face");
+    if (face && !rm) {
+      const t0 = Date.now();
+      const iv = setInterval(() => {
+        const el = (t0 - Date.now()) / 1000;
+        face.textContent = String(1 + Math.floor(Math.random() * 20));
+        if (el >= 0.75) { clearInterval(iv); face.textContent = String(roll.total); }
+      }, 70);
+      setTimeout(() => { clearInterval(iv); face.textContent = String(roll.total); }, 800);
+    } else if (face) face.textContent = String(roll.total);
     const remove = () => { if (back.parentNode) back.remove(); };
     back.addEventListener("click", remove);
-    setTimeout(remove, 1600);
+    setTimeout(remove, rm ? 1200 : 2300);
   } catch (e) {}
 };
 
@@ -112,15 +133,18 @@ window.showDice3D = function (roll) {
       nav.innerHTML = `<a class="btn small ghost" href="#/">🏠 Accueil</a>`;
       DM.mount(app(), parts[1], parts[2]);
       const sess = Store.getSession(parts[1]);
+      try { if (window.Scenes) Scenes.syncFrom(sess); } catch (e) {}
       if (sess && !parts[2]) showTitleCard(sess);
     } else if (parts[0] === "player" && parts[1]) {
       nav.innerHTML = `<a class="btn small ghost" href="#/">🏠 Accueil</a>`;
       Player.mount(app(), parts[1], { charId: parts[2], tab: parts[3] });
       const sess2 = Store.getSession(parts[1]);
+      try { if (window.Scenes) Scenes.syncFrom(sess2); } catch (e) {}
       if (sess2 && !parts[2]) showTitleCard(sess2);
     } else {
       nav.innerHTML = "";
       document.getElementById("topbar-session").innerHTML = "";
+      try { if (window.Scenes) Scenes.apply("off"); } catch (e) {}
       renderHome();
     }
   }
@@ -202,7 +226,7 @@ window.showDice3D = function (roll) {
         <div id="backups-list"></div>
       </div>
       <div class="app-footer">
-        🐉 Griffes &amp; Sortilèges — v19.0 · Icônes de jeu par
+        🐉 Griffes &amp; Sortilèges — v20.0 · Icônes de jeu par
         <a href="https://game-icons.net/" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0) ·
         Illustrations générées par IA · Règles inspirées du SRD 5.1 (CC BY 4.0) ·
         <span id="sync-indicator" title="Lancez « node server.js » pour synchroniser plusieurs appareils en temps réel">📱 Multi-appareils : inactif</span>
@@ -363,6 +387,12 @@ window.showDice3D = function (roll) {
     else if (d.type === "sessions" && d.data && Array.isArray(d.data.sessions)) changed = Store.importAll(d.data);
     if (!changed) return;
     if (window.Player && Player.followMusic) try { Player.followMusic(); } catch (e) {}
+    /* v20 : la scène d'ambiance suit la campagne synchronisée */
+    try {
+      const hp2 = (location.hash || "").replace(/^#\//, "").split("/").filter(Boolean);
+      const sess2 = (hp2[0] === "dm" || hp2[0] === "player") && hp2[1] && typeof Store !== "undefined" ? Store.getSession(hp2[1]) : null;
+      if (window.Scenes) Scenes.syncFrom(sess2);
+    } catch (e) {}
     const active = document.activeElement;
     if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) return;
     clearTimeout(syncRenderTimer);
