@@ -160,6 +160,18 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 
 **[Télécharger le tutoriel complet (PDF, 20 pages)](docs/TUTORIEL-Griffes-et-Sortileges-v14.pdf)** — guide détaillé côté Maître du Jeu et côté joueurs : installation, mises à jour, accès distant (Cloudflare), création de personnage, atelier de carte, combat, musiques & ambiances, dépannage.
 
+## Nouveautés v19.0 — Refonte visuelle « Le Codex »
+
+| Fonction | Détail |
+|---|---|
+| Direction artistique « Le Codex » | Adieu le verre dépoli violet : obsidienne chaude désaturée, panneaux sombres mat, bordures fines, un seul accent or/laiton réservé aux éléments interactifs — inspiré des meilleures interfaces de jeux actuelles (Baldur's Gate 3, Diablo IV : sobriété, lisibilité d'abord, saturation réservée aux CTA). |
+| Typographie moderne | Inter (400/500/600/700) pour toute l'interface, Cinzel réservé aux titres — hiérarchie claire et rendu net à toutes les tailles. |
+| Textures minérales | Fond de charbon chaud tuilable, cuir sombre pour les panneaux, bannière d'accueil crépuscule — générées procéduralement, légères (quelques Ko), hors ligne. |
+| Onglets à soulignement | Style « underline » sobre : l'onglet actif porte un filet doré, plus de pilules en verre criardes. |
+| Boutons et focus | Boutons primaires or mat avec encre sombre, focus visible or sur tous les contrôles, cibles tactiles ≥ 24 px, scrollbars fines. |
+| Épuration | Aurores, feux follets et fond étoilé supprimés ; splash dépouillé et élégant ; thème v16 retiré du dépôt. |
+| QA mesurée | Contraste WCAG 2.2 AA vérifié au rendu réel (5 pages, 2 largeurs), reflow 320 px sans débordement, noms accessibles contrôlés, captures d'écran revues à chaque étape. |
+
 ## Nouveautés v18.0 — L'Atelier du Destin
 
 | Fonction | Détail |
@@ -365,7 +377,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v18.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v19.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

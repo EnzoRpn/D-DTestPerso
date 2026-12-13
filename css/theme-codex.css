@@ -1,0 +1,455 @@
+/* ==========================================================================
+   GRIFFES & SORTILÈGES — v19.0 « LE CODEX »
+   Design system inspiré des grandes productions du genre (Baldur's Gate 3,
+   Diablo IV) : obsidienne chaude désaturée, un seul accent or/laiton réservé
+   aux éléments actifs, serif Cinzel pour les titres, sans moderne (Inter)
+   pour l'interface, textures minérales à faible opacité, profondeur par
+   bordures et ombres douces — jamais par dégradés criards ni verre coloré.
+   Ce fichier remplace intégralement theme-nuit.css (chargé après styles.css).
+   ========================================================================== */
+
+/* ---------- Polices ---------- */
+@font-face { font-family: "Inter"; src: url("../assets/fonts/inter-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("../assets/fonts/inter-500.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("../assets/fonts/inter-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("../assets/fonts/inter-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Cinzel"; src: url("../assets/fonts/cinzel.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Cinzel Decorative"; src: url("../assets/fonts/cinzel-decorative.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Cinzel Decorative"; src: url("../assets/fonts/cinzel-decorative-900.woff2") format("woff2"); font-weight: 900; font-display: swap; }
+
+/* ---------- Jetons du design system ---------- */
+:root {
+  --bg: #0c0b09;
+  --bg-raise: #131109;
+  --panel: #191611;
+  --panel-2: #201c15;
+  --panel-3: #29241b;
+  --line: #322b1f;
+  --line-strong: #453b2a;
+  --line-gold: rgba(203, 173, 107, 0.28);
+
+  --text: #eae3d3;
+  --text-dim: #a89d86;
+  --text-faint: #7c7260;
+
+  --gold: #c9a961;
+  --gold-hi: #e8cd8b;
+  --gold-deep: #97783a;
+  --gold-ink: #241b09;
+
+  --red: #c65b45;
+  --red-soft: rgba(198, 91, 69, 0.14);
+  --green: #8aa869;
+  --green-soft: rgba(138, 168, 105, 0.14);
+  --teal: #6ba3ad;
+  --teal-soft: rgba(107, 163, 173, 0.13);
+  --violet: #a08cc8;
+  --violet-soft: rgba(160, 140, 200, 0.14);
+
+  --font-ui: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Cinzel", "Palatino Linotype", Georgia, serif;
+
+  --radius-s: 7px;
+  --radius: 10px;
+  --radius-l: 14px;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.25);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
+  --shadow-pop: 0 24px 64px rgba(0, 0, 0, 0.65), 0 6px 18px rgba(0, 0, 0, 0.5);
+
+  --dur: 0.16s;
+}
+
+/* ---------- Fond global : pierre sombre, subtile ---------- */
+html { background: var(--bg); }
+body {
+  background: var(--bg) !important;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  position: relative;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background: url("../assets/textures/codex-bg.jpg") center / 512px repeat;
+  opacity: 0.5;
+  pointer-events: none;
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(1200px 500px at 50% -10%, rgba(201, 169, 97, 0.05), transparent 60%),
+    radial-gradient(1600px 900px at 50% 120%, rgba(0, 0, 0, 0.55), transparent 55%);
+  pointer-events: none;
+}
+
+/* Les effets d'ambiance violets de la v16 sont éteints : le Codex est sobre. */
+.aurora-field, #ambient-fx .wisp { display: none !important; }
+
+/* ---------- Typographie ---------- */
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--text) !important;
+  letter-spacing: 0.02em;
+}
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.2rem; }
+h3 { font-size: 1.02rem; }
+.brand-text {
+  font-family: var(--font-display);
+  color: var(--gold-hi) !important;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+.fell { font-family: var(--font-ui); font-style: italic; color: var(--text-dim); }
+.tiny { font-size: 0.76rem; }
+.muted { color: var(--text-dim); }
+
+/* ---------- Barre supérieure ---------- */
+.topbar {
+  background: rgba(16, 14, 10, 0.92);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.topbar-nav button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-dim);
+  border-radius: var(--radius-s);
+  font-weight: 500;
+  transition: color var(--dur), background var(--dur), border-color var(--dur);
+}
+.topbar-nav button:hover { color: var(--text); background: rgba(201, 169, 97, 0.08); }
+.topbar-nav button.active {
+  color: var(--gold-hi);
+  background: rgba(201, 169, 97, 0.1);
+  border-color: var(--line-gold);
+}
+.topbar-session strong { color: var(--gold-hi); font-weight: 600; }
+
+/* ---------- Panneaux et cartes ---------- */
+.panel, .card {
+  background:
+    linear-gradient(rgba(253, 246, 224, 0.015), rgba(0, 0, 0, 0.12)),
+    url("../assets/textures/codex-panel.jpg") center / 256px repeat, var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
+}
+.panel-title { border-bottom: 1px solid var(--line); }
+.panel-title h3 { margin: 0; font-size: 0.95rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-dim) !important; font-weight: 600; }
+.card.clickable { cursor: pointer; transition: border-color var(--dur), transform var(--dur), box-shadow var(--dur); }
+.card.clickable:hover {
+  border-color: var(--line-gold);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-2);
+}
+.card.clickable:hover h3, .card.clickable:hover h4 { color: var(--gold-hi) !important; }
+
+.list-item {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  transition: border-color var(--dur), background var(--dur);
+}
+.list-item:hover { border-color: var(--line-strong); }
+.list-item.selected { border-color: var(--gold); background: var(--panel-3); }
+.empty { color: var(--text-faint); font-style: italic; }
+
+/* ---------- Boutons ---------- */
+button, .btn {
+  background: var(--panel-3);
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+  border-radius: var(--radius-s);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  transition: background var(--dur), border-color var(--dur), color var(--dur), transform 0.1s ease, box-shadow var(--dur);
+}
+button:hover, .btn:hover { background: #322b1f; border-color: var(--gold-deep); filter: none; }
+button:active { transform: translateY(1px); }
+button.primary, .btn.primary {
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold));
+  border-color: var(--gold-deep);
+  color: var(--gold-ink);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 244, 214, 0.35), 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+button.primary:hover { background: linear-gradient(180deg, #f2d99b, var(--gold-hi)); border-color: var(--gold); }
+button.danger { background: var(--red-soft); border-color: rgba(198, 91, 69, 0.5); color: #e8a394; }
+button.danger:hover { background: rgba(198, 91, 69, 0.26); border-color: var(--red); }
+button.ghost { background: transparent; border-color: var(--line); color: var(--text-dim); }
+button.ghost:hover { color: var(--text); border-color: var(--line-strong); background: rgba(255, 255, 255, 0.03); }
+button:disabled { opacity: 0.4; }
+
+/* ---------- Formulaires ---------- */
+input, select, textarea {
+  background: #12100c !important;
+  border: 1px solid var(--line) !important;
+  color: var(--text) !important;
+  border-radius: var(--radius-s);
+  font-family: var(--font-ui);
+  transition: border-color var(--dur), box-shadow var(--dur);
+}
+input::placeholder, textarea::placeholder { color: var(--text-faint); }
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--gold) !important;
+  box-shadow: 0 0 0 3px rgba(201, 169, 97, 0.16);
+}
+select option { background: var(--panel-2); color: var(--text); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--gold); }
+label { color: var(--text-dim); }
+
+/* ---------- Onglets ---------- */
+.sheet-tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+  padding: 0 2px;
+  overflow-x: auto;
+}
+.sheet-tabs button {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--text-dim);
+  padding: 0.55rem 0.9rem;
+  font-weight: 500;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  position: relative;
+}
+.sheet-tabs button:hover { color: var(--text); background: transparent; }
+.sheet-tabs button.active {
+  color: var(--gold-hi);
+  border-bottom-color: var(--gold);
+  background: transparent;
+}
+.sheet-tabs button svg { width: 14px; height: 14px; fill: currentColor; opacity: 0.9; vertical-align: -2px; }
+
+/* ---------- Modales ---------- */
+.modal-backdrop {
+  background: rgba(6, 5, 3, 0.74);
+  backdrop-filter: blur(3px);
+}
+.modal {
+  background:
+    linear-gradient(rgba(253, 246, 224, 0.02), rgba(0, 0, 0, 0.14)),
+    url("../assets/textures/codex-panel.jpg") center / 256px repeat, var(--panel);
+  border: 1px solid var(--line-strong);
+  border-top: 1px solid var(--line-gold);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-pop);
+}
+.modal h3 { color: var(--gold-hi) !important; letter-spacing: 0.04em; }
+.modal-actions { border-top: 1px solid var(--line); }
+
+/* ---------- Badges, puces, jetons d'état ---------- */
+.badge {
+  background: var(--panel-3);
+  border: 1px solid var(--line-strong);
+  color: var(--text-dim);
+  border-radius: 999px;
+  font-weight: 500;
+}
+.badge.gold { background: rgba(201, 169, 97, 0.13); border-color: rgba(201, 169, 97, 0.45); color: var(--gold-hi); }
+.badge.red { background: var(--red-soft); border-color: rgba(198, 91, 69, 0.45); color: #e8a394; }
+.badge.blue { background: var(--teal-soft); border-color: rgba(107, 163, 173, 0.4); color: #9cc7cf; }
+.badge.green { background: var(--green-soft); border-color: rgba(138, 168, 105, 0.45); color: #b3c99a; }
+.badge.purple { background: var(--violet-soft); border-color: rgba(160, 140, 200, 0.4); color: #c3b3e2; }
+
+.cond-chip {
+  background: var(--red-soft);
+  border: 1px solid rgba(198, 91, 69, 0.4);
+  color: #e8a394;
+  border-radius: 999px;
+}
+.cond-chip .chip-x:hover { color: #ffb4a0; }
+
+/* ---------- Barres de vie, dés, rolls ---------- */
+.hpbar { background: #241f16; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.hpbar > div { background: linear-gradient(180deg, #93b16f, #6f9050); }
+.hpbar.mid > div { background: linear-gradient(180deg, #d3a95f, #b08a42); }
+.hpbar.low > div { background: linear-gradient(180deg, #d0705a, #a94f3a); }
+
+.die-btn {
+  background: var(--panel-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--gold-hi);
+  font-family: var(--font-display);
+  font-weight: 700;
+  transition: transform 0.1s ease, border-color var(--dur), background var(--dur);
+}
+.die-btn:hover { border-color: var(--gold); background: #332c20; transform: translateY(-1px); }
+
+.roll-entry {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--line-strong);
+  border-radius: var(--radius-s);
+}
+.roll-entry.crit { border-left-color: var(--gold); background: rgba(201, 169, 97, 0.07); }
+.roll-entry.fail { border-left-color: var(--red); background: var(--red-soft); }
+
+.init-row {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.init-row.active { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(201, 169, 97, 0.35), var(--shadow-1); }
+
+.slot-dot { background: #241f16; border: 1px solid var(--line-strong); border-radius: 50%; }
+.slot-dot.used { background: var(--gold); border-color: var(--gold-deep); box-shadow: inset 0 1px 0 rgba(255, 244, 214, 0.4); }
+
+/* ---------- Carte / table de jeu ---------- */
+.map-frame {
+  background: #0f0d0a;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-2), inset 0 0 0 1px rgba(0, 0, 0, 0.6);
+  padding: 6px;
+}
+.map-wrap { border-radius: calc(var(--radius) - 3px); }
+.zoom-ctl button { background: var(--panel-3); border-color: var(--line-strong); }
+#zoom-val, #pl-zoom-val { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+.token { filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6)); }
+.token.pc { border-color: var(--gold) !important; }
+.token.low-hp { animation: lowHpPulse 1.4s ease-in-out infinite; }
+
+.tool-btn.active { background: rgba(201, 169, 97, 0.14); border-color: var(--gold); color: var(--gold-hi); }
+
+/* ---------- Accueil / héro ---------- */
+.hero.hero-banner {
+  background: url("../assets/textures/codex-hero.jpg") center / cover no-repeat;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+}
+.hero.hero-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 9, 7, 0.25), rgba(10, 9, 7, 0.82) 78%);
+}
+.hero-kicker {
+  color: var(--gold);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+.hero.hero-banner h1 {
+  color: var(--text) !important;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8);
+}
+.hero.hero-banner .subtitle { color: var(--text-dim); }
+.mode-card { transition: border-color var(--dur), transform var(--dur), box-shadow var(--dur); }
+.mode-card:hover { border-color: var(--line-gold); transform: translateY(-2px); box-shadow: var(--shadow-2); }
+.hero-cta button.primary { padding: 0.6rem 1.4rem; }
+.hero-chip {
+  background: rgba(16, 13, 9, 0.72);
+  border: 1px solid var(--line-strong);
+  color: var(--text-dim);
+  border-radius: 999px;
+}
+
+/* ---------- Écran d'ouverture ---------- */
+#splash {
+  background:
+    radial-gradient(900px 420px at 50% 30%, rgba(201, 169, 97, 0.06), transparent 65%),
+    #090806;
+}
+#splash .splash-candle { display: none !important; }
+.splash-dragon {
+  filter: drop-shadow(0 0 26px rgba(201, 169, 97, 0.28)) grayscale(0.15);
+  animation: none;
+}
+.splash-title {
+  font-family: "Cinzel Decorative", var(--font-display);
+  color: var(--gold-hi);
+  text-shadow: 0 2px 30px rgba(201, 169, 97, 0.22);
+}
+.splash-sub { color: var(--text-dim); letter-spacing: 0.12em; }
+.splash-bar { background: #1d1913; border-radius: 999px; overflow: hidden; }
+.splash-bar > div { background: linear-gradient(90deg, var(--gold-deep), var(--gold-hi)); }
+
+.titlecard {
+  background: linear-gradient(rgba(253, 246, 224, 0.02), rgba(0, 0, 0, 0.2)), var(--panel);
+  border: 1px solid var(--line-gold);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-pop);
+}
+.titlecard-orn { color: var(--gold); }
+
+/* ---------- Toasts ---------- */
+.toast {
+  background: #241f15;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--gold);
+  color: var(--text);
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow-2);
+}
+.toast.error { border-left-color: var(--red); }
+
+/* ---------- Éditeur de perso / sélecteurs ---------- */
+.pick-card {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  transition: border-color var(--dur), background var(--dur);
+}
+.pick-card:hover { border-color: var(--line-strong); background: var(--panel-3); }
+.pick-card.active { border-color: var(--gold); background: var(--panel-3); box-shadow: 0 0 0 1px rgba(201, 169, 97, 0.3); }
+.pick-glyph { filter: grayscale(0.1); }
+.ability-box {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.insp-hero { border-bottom: 1px solid var(--line); }
+#gen-output { background: #12100c; border: 1px solid var(--line); border-radius: var(--radius); }
+
+/* ---------- Statistiques campagne ---------- */
+.stats-row { border-bottom: 1px dashed var(--line); }
+
+/* ---------- Divers ---------- */
+a { color: var(--gold); }
+a:hover { color: var(--gold-hi); }
+hr { border: none; border-top: 1px solid var(--line); }
+::selection { background: rgba(201, 169, 97, 0.32); color: #fff; }
+.version-badge {
+  background: rgba(201, 169, 97, 0.12);
+  border: 1px solid var(--line-gold);
+  color: var(--gold-hi);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 3px; }
+
+/* Barres de défilement fines et sobres */
+* { scrollbar-width: thin; scrollbar-color: #3a3226 transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #3a3226; border-radius: 999px; border: 2px solid var(--bg); }
+::-webkit-scrollbar-thumb:hover { background: #4a4030; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
