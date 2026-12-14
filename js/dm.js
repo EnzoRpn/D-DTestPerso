@@ -2487,15 +2487,135 @@ const DM = (() => {
     };
     const crit = atkRoll.crit;
     const fail = atkRoll.fail;
-    let dmgTxt = "";
+    /* v23 — cible désignée : jet contre la CA, dégâts appliqués automatiquement */
+    const tgt = c.targetId ? session.combatants.find(x => x.id === c.targetId && x.id !== c.id) : null;
+    let dmgTxt = "", vsTxt = "", dmgTotal = null;
     if (atk.damage) {
-      const dmg = Dice.roll(atk.damage);
-      dmgTxt = ` — ${dmg.total} dégâts ${atk.dmgType || ""}`.trim();
+      const d1 = Dice.roll(atk.damage);
+      dmgTotal = d1.total + (crit && tgt ? Dice.roll(atk.damage).total : 0);
+      dmgTxt = ` — ${dmgTotal} dégâts ${atk.dmgType || ""}`.trim();
+    }
+    if (tgt && dmgTotal != null) {
+      const hit = crit || (!fail && atkRoll.total >= (tgt.ac || 10));
+      vsTxt = ` vs ${tgt.name} (CA ${tgt.ac}) → ${crit && hit ? "CRITIQUE — " : hit ? "touche — " : "échec"}`;
+      if (hit) applyCombatDamage(tgt, dmgTotal, { atkName: atk.name, srcName: c.name });
     }
     if (window.Sound) { if (crit) Sound.crit(); else Sound.sword(); }
     addRollLog(c.name, `${atk.name} ${atk.bonus || ""} (attaque)`.trim(), atkRoll, crit, fail);
-    chron("⚔️", `${c.name} : ${atk.name} → ${crit ? "COUP CRITIQUE" : fail ? "échec" : "attaque"} ${atkRoll.total}${dmgTxt}`);
-    toast(`${c.name} — ${atk.name} : ${atkRoll.total}${dmgTxt}`);
+    chron("⚔️", `${c.name} : ${atk.name} → ${crit ? "COUP CRITIQUE" : fail ? "échec" : "attaque"} ${atkRoll.total}${vsTxt}${dmgTxt}`);
+    toast(`${c.name} — ${atk.name} : ${atkRoll.total}${vsTxt}${dmgTxt}`);
+  }
+
+  /* ===== v23 — Combat avancé (inspiré Foundry/Roll20) ===== */
+
+  function combatSaveMod(c2, ab) {
+    if (c2.monsterId) {
+      const m = findMonster(c2.monsterId);
+      if (m && m.abilities && m.abilities[ab] != null) return Dice.abilityMod(m.abilities[ab]);
+    }
+    if (c2.characterId) {
+      const pc = session.characters.find(p => p.id === c2.characterId);
+      if (pc && pc.abilities && pc.abilities[ab] != null) return Dice.abilityMod(pc.abilities[ab]);
+    }
+    return 0;
+  }
+
+  /* Applique des dégâts à un combattant : PV temporaires d'abord, sauvegarde de
+     concentration automatique, défaite des créatures à 0 PV. */
+  function applyCombatDamage(c2, dmg, opts) {
+    opts = opts || {};
+    let left = Math.max(0, dmg | 0);
+    const absorbed = Math.min(c2.tempHp || 0, left);
+    if (absorbed > 0) { c2.tempHp -= absorbed; left -= absorbed; }
+    const before = c2.hp;
+    c2.hp = Math.max(0, c2.hp - left);
+    if (c2.sourceTokenId) { const tk = session.tokens.find(t => t.id === c2.sourceTokenId); if (tk) tk.hp = c2.hp; }
+    if (c2.characterId) { const pc = session.characters.find(p => p.id === c2.characterId); if (pc) pc.hpCurrent = c2.hp; }
+    if (absorbed > 0) chron("🛡️", `${c2.name} : ${absorbed} PV temporaires absorbent une partie des dégâts`);
+    if (left > 0 && window.Sound) Sound.hit();
+    /* v23 — concentration : sauvegarde CON DD max(10, moitié des dégâts) */
+    if (left > 0 && c2.concentration) {
+      const dc = Math.max(10, Math.floor(left / 2));
+      const r = Dice.d20("normal");
+      const mod = combatSaveMod(c2, "con");
+      const total = r.kept + mod;
+      const ok = total >= dc;
+      addRollLog(c2.name, `Concentration « ${c2.concentration} » — sauvegarde CON DD ${dc}`, { total, detail: r.rolls.join(", ") + Dice.fmtMod(mod) }, r.kept === 20, r.kept === 1);
+      if (ok) chron("🌀", `${c2.name} garde sa concentration sur « ${c2.concentration} » (${total} ≥ DD ${dc})`);
+      else {
+        chron("💥", `${c2.name} perd sa concentration sur « ${c2.concentration} » (${total} < DD ${dc})`);
+        toast(`💥 ${c2.name} perd sa concentration : ${c2.concentration}`, "error");
+        c2.concentration = null;
+      }
+    }
+    /* v23 — défaite automatique des créatures à 0 PV */
+    if (c2.hp <= 0 && before > 0) {
+      hpToZeroChron(c2.name);
+      if (!c2.characterId) { c2.defeated = true; chron("☠️", `${c2.name} est mis hors de combat (défaite)`); }
+    }
+    if (c2.hp > 0) c2.defeated = false;
+  }
+
+  /* v23 — surligne le jeton du combattant actif sur la carte */
+  function highlightActiveTurn() {
+    if (!els || !els.tokensLayer) return;
+    els.tokensLayer.querySelectorAll(".token.active-turn").forEach(el => el.classList.remove("active-turn"));
+    if (!session.combat.active) return;
+    const act = session.combatants[session.combat.turnIndex];
+    if (!act) return;
+    let tk = act.sourceTokenId ? session.tokens.find(t => t.id === act.sourceTokenId) : null;
+    if (!tk && act.characterId) tk = session.tokens.find(t => t.characterId === act.characterId);
+    if (!tk) return;
+    const el = els.tokensLayer.querySelector(`.token[data-token-id="${tk.id}"]`);
+    if (el) el.classList.add("active-turn");
+  }
+
+  /* v23 — dégâts de zone avec sauvegardes (boule de feu, souffle de dragon…) */
+  function openAoeModal(content) {
+    if (!session.combatants.length) { toast("Aucun combattant à affecter", "error"); return; }
+    openModal("⚡ Dégâts de zone", `
+      <div class="grid-2">
+        <div class="field"><label>Dégâts (dés)</label><input id="aoe-dmg" value="8d6"></div>
+        <div class="field"><label>Type de dégâts</label><input id="aoe-type" value="feu"></div>
+        <div class="field"><label>Sauvegarde</label><select id="aoe-save"><option>DEX</option><option>CON</option><option>FOR</option><option>INT</option><option>SAG</option><option>CHA</option></select></div>
+        <div class="field"><label>DD</label><input id="aoe-dc" type="number" value="13" min="1" max="30"></div>
+      </div>
+      <div class="tiny muted mt">Réussite = demi-dégâts. Décochez les cibles épargnées. Visualisez la zone avec le 🌀 Gabarit de sort sur la carte.</div>
+      <div class="grid-2 mt" style="max-height:260px;overflow:auto">
+        ${session.combatants.map(cc => `<label class="row"><input type="checkbox" value="${cc.id}" checked> <span>${esc(cc.name)} <span class="tiny muted">(CA ${cc.ac})</span></span></label>`).join("")}
+      </div>
+    `, modal => {
+      const ok = document.createElement("button");
+      ok.className = "primary"; ok.textContent = "⚡ Appliquer";
+      ok.addEventListener("click", () => {
+        const dmgExpr = modal.querySelector("#aoe-dmg").value.trim() || "0";
+        const dType = modal.querySelector("#aoe-type").value.trim();
+        const ab = modal.querySelector("#aoe-save").value.toLowerCase();
+        const dc = Math.max(1, +modal.querySelector("#aoe-dc").value || 13);
+        const ids = [...modal.querySelectorAll("input[type=checkbox]:checked")].map(x => x.value);
+        modal.closest(".modal-backdrop").remove();
+        if (!ids.length) { toast("Aucune cible sélectionnée", "error"); return; }
+        const total = Dice.roll(dmgExpr).total;
+        if (window.Sound) Sound.fireball();
+        chron("⚡", `Zone : ${dmgExpr} ${dType} — sauvegarde ${ab.toUpperCase()} DD ${dc} — ${ids.length} cible(s) — ${total} dégâts`);
+        ids.forEach(id => {
+          const c2 = session.combatants.find(x => x.id === id);
+          if (!c2) return;
+          const fxs = window.GameRules ? GameRules.condFx(c2.conditions || []) : {};
+          const r = Dice.d20(fxs.saveDis ? "desavantage" : fxs.dexSave === "adv" && ab === "dex" ? "avantage" : "normal");
+          const mod = combatSaveMod(c2, ab);
+          const t = r.kept + mod;
+          const okSave = t >= dc;
+          const dealt = okSave ? Math.floor(total / 2) : total;
+          addRollLog(c2.name, `Sauvegarde ${ab.toUpperCase()} DD ${dc} (zone)`, { total: t, detail: r.rolls.join(", ") + Dice.fmtMod(mod) }, r.kept === 20, r.kept === 1);
+          applyCombatDamage(c2, dealt, { atkName: "Zone " + dType, srcName: "MJ" });
+          chron(okSave ? "🛡️" : "🔥", `${c2.name} : ${t} vs DD ${dc} → ${okSave ? "réussite (demi-dégâts)" : "échec"} — ${dealt} dégâts ${dType}`);
+        });
+        commit();
+        renderCombatTab(content);
+      });
+      modal.querySelector(".modal-actions").prepend(ok);
+    });
   }
 
   /* ===== v9 — Calendrier de campagne ===== */
@@ -2517,6 +2637,7 @@ const DM = (() => {
         pc.slotUsed = {};
         healed++;
       });
+      session.combatants.forEach(c2 => { c2.tempHp = 0; }); /* v23 : les PV temporaires expirent au repos long */
       chron("🌙", `Repos long — Jour ${session.time.day}, ${session.time.hour}h00. ${healed} personnage${healed > 1 ? "s" : ""} récupère tous ses PV.`);
       if (window.Sound) Sound.loot();
     }
@@ -2592,6 +2713,8 @@ const DM = (() => {
             <button class="primary" id="cb-roll-all">🎲 Initiative pour tous</button>
             <button id="cb-start">${cb.active ? "⏹️ Terminer" : "▶️ Commencer"}</button>
             <button id="cb-next">⏭️ Tour suivant</button>
+            <button class="small" id="cb-group-init" title="v23 — même initiative pour tous les monstres identiques (initiative groupée)">🧬 Grouper</button>
+            <button class="small" id="cb-aoe" title="v23 — dégâts de zone avec sauvegardes (boule de feu, souffle…)">⚡ Zone</button>
             <button class="danger" id="cb-clear">Vider</button>
           </div>
           <div id="init-list"></div>
@@ -2637,6 +2760,24 @@ const DM = (() => {
       commit(); renderCombatTab(content);
       toast("Initiatives lancées !");
     });
+    /* v23 — initiative groupée : les monstres identiques partagent la même initiative */
+    content.querySelector("#cb-group-init").addEventListener("click", () => {
+      const byMon = {};
+      session.combatants.forEach(c2 => { if (c2.monsterId) (byMon[c2.monsterId] = byMon[c2.monsterId] || []).push(c2); });
+      let groups = 0;
+      Object.values(byMon).forEach(list => {
+        if (list.length < 2) return;
+        const lead = list.find(x => x.initiative != null) || list[0];
+        list.forEach(x => { x.initiative = lead.initiative; });
+        groups++;
+      });
+      if (!groups) { toast("Aucun groupe de monstres identiques", "error"); return; }
+      session.combatants.sort((a, b) => (b.initiative || 0) - (a.initiative || 0));
+      commit(); renderCombatTab(content);
+      toast(`🧬 Initiative groupée : ${groups} groupe(s) — un seul jet par type de monstre`);
+    });
+    content.querySelector("#cb-aoe").addEventListener("click", () => openAoeModal(content));
+
     content.querySelector("#cb-enc-save").addEventListener("click", () => {
       if (!session.combatants.length) { toast("Aucun combattant \u00e0 sauver", "error"); return; }
       openModal("Sauver le mod\u00e8le de rencontre", `<div class="field"><label>Nom</label><input id="enc-name" value="Rencontre ${((session.encounters || []).length || 0) + 1}"></div>`, modal => {
@@ -2707,6 +2848,8 @@ const DM = (() => {
         session.characters.forEach(pc => {
           pc.effects = (pc.effects || []).map(e => ({ ...e, rounds: e.rounds - 1 })).filter(e => e.rounds > 0);
         });
+        /* v23 : actions légendaires rechargées, attaques en Recharge disponibles */
+        session.combatants.forEach(c2 => { if (c2.legendary) c2.legendary.used = 0; c2.rechargeBlocked = false; });
       }
       const nxt = session.combatants[cb.turnIndex];
       if (nxt) { nxt.moveUsed = 0; nxt.dashed = false; }
@@ -2774,18 +2917,28 @@ const DM = (() => {
     session.combatants.forEach((c, i) => {
       const isActive = session.combat.active && i === session.combat.turnIndex;
       const row = document.createElement("div");
-      row.className = "init-row" + (isActive ? " active" : "");
+      row.className = "init-row" + (isActive ? " active" : "") + (c.defeated ? " defeated" : ""); /* v23 : défaite grisée */
       const mon = c.monsterId ? findMonster(c.monsterId) : null;
       const macros = mon && mon.attacks && mon.attacks.length
-        ? `<div class="row mt" style="flex-wrap:wrap;gap:.3rem">${mon.attacks.map((atk, ai) => `<button class="small" data-macro="${ai}" title="Jette l'attaque (${atk.damage || "sans dégâts"})">⚔️ ${esc(atk.name)}${atk.bonus ? " " + esc(atk.bonus) : ""}</button>`).join("")}</div>`
+        ? `<div class="row mt" style="flex-wrap:wrap;gap:.3rem">${mon.attacks.map((atk, ai) => `<button class="small${/Recharge\s*\d+\s*[-–]\s*\d+/i.test(atk.name || "") && c.rechargeBlocked ? " ghost" : ""}" data-macro="${ai}" title="Jette l'attaque (${atk.damage || "sans dégâts"})${/Recharge\s*\d+\s*[-–]\s*\d+/i.test(atk.name || "") ? " — Recharge : un d6 est tiré après usage (≥5 = réutilisable)" : ""}">⚔️ ${esc(atk.name)}${atk.bonus ? " " + esc(atk.bonus) : ""}${/Recharge\s*\d+\s*[-–]\s*\d+/i.test(atk.name || "") && c.rechargeBlocked ? " ⏳" : ""}</button>`).join("")}</div>`
         : "";
+      /* v23 — cible désignée */
+      const targetSel = `<select data-target class="mini-sel" style="max-width:140px" title="v23 — cible désignée : les attaques sont jetées contre sa CA et les dégâts lui sont infligés automatiquement">
+          <option value="">🎯 Sans cible</option>
+          ${session.combatants.filter(x => x.id !== c.id).map(x => `<option value="${x.id}" ${c.targetId === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}
+        </select>`;
       row.innerHTML = `
         <div class="init-badge">${c.initiative == null ? "—" : c.initiative}</div>
         ${listIconHTML(c, "👤")}
         <div class="grow">
-          <div class="row-between"><strong>${esc(c.name)}</strong><label class="tiny muted">CA <input type="number" data-ac-input value="${c.ac}" min="0" max="30" style="width:52px" title="Classe d'armure (modifiable en direct)"></label></div>
+          <div class="row-between"><strong>${esc(c.name)}</strong> ${c.defeated ? '<span class="badge red" title="Hors de combat (0 PV)">☠️ Défaite</span>' : ""}<label class="tiny muted">CA <input type="number" data-ac-input value="${c.ac}" min="0" max="30" style="width:52px" title="Classe d'armure (modifiable en direct)"></label></div>
           <div class="hpbar ${c.hp <= c.maxHp * .3 ? "low" : c.hp <= c.maxHp * .6 ? "mid" : ""}"><div style="width:${hpPercent(c.hp, c.maxHp)}%"></div></div>
-          <div class="tiny muted">${c.hp}/${c.maxHp} PV ${c.conditions.length ? "· " + c.conditions.map(x => `<span class="cond-chip">${esc(x)}</span>`).join(" ") : ""}${isActive && c.characterId ? moveBadge(c) : ""}</div>
+          <div class="tiny muted">${c.hp}/${c.maxHp} PV${c.tempHp ? ` · 🛡️ ${c.tempHp} temp` : ""}${c.concentration ? ` · 🌀 ${esc(c.concentration)}` : ""} ${c.conditions.length ? "· " + c.conditions.map(x => `<span class="cond-chip">${esc(x)}</span>`).join(" ") : ""}${isActive && c.characterId ? moveBadge(c) : ""}</div>
+          <div class="row tiny" style="gap:.3rem;flex-wrap:wrap;margin-top:.2rem">
+            <span class="legendary-chip" title="v23 — actions légendaires (rechargées chaque round)">⭐ <b>${(c.legendary && c.legendary.used) || 0}</b>/${(c.legendary && c.legendary.max) || 3}</span>
+            <button class="small icon" data-leg="1" title="+1 action légendaire">+</button>
+            <button class="small icon" data-leg="-1" title="−1 action légendaire">−</button>
+          </div>
           ${macros}
         </div>
         <div class="row">
@@ -2794,22 +2947,95 @@ const DM = (() => {
           <button class="small icon" data-dmg="-1" title="-1 PV">−1</button>
           <button class="small icon" data-dmg="-5" title="-5 PV">−5</button>
           <input type="number" placeholder="±PV" data-hp-input style="width:64px">
+          ${targetSel}
+          <button class="small icon" data-conc="1" title="v23 — concentration (sort maintenu) : les dégâts déclenchent une sauvegarde CON automatique">🌀</button>
+          <button class="small icon" data-temphp="1" title="v23 — PV temporaires (absorbent les dégâts en premier, expirent au repos long)">🛡️</button>
+          <button class="small icon" data-delay="1" title="v23 — retarder : repousse ce combattant à la fin de l'ordre">⏳</button>
           <button class="small icon" data-cond="1" title="Conditions">🏷️</button>
           <button class="small icon danger" data-del="1" title="Retirer">✕</button>
         </div>
       `;
       const applyHp = delta => {
-        const before = c.hp;
-        c.hp = Math.max(0, Math.min(c.maxHp, c.hp + delta));
-        if (c.sourceTokenId) { const tk = session.tokens.find(t => t.id === c.sourceTokenId); if (tk) tk.hp = c.hp; }
-        if (c.characterId) { const pc = session.characters.find(p => p.id === c.characterId); if (pc) pc.hpCurrent = c.hp; }
-        if (delta < 0 && window.Sound) Sound.hit();
-        if (c.hp <= 0 && before > 0) hpToZeroChron(c.name);
+        if (delta < 0) applyCombatDamage(c, -delta, {}); /* v23 : PV temp + concentration + défaite */
+        else {
+          c.hp = Math.max(0, Math.min(c.maxHp, c.hp + delta));
+          if (c.hp > 0) c.defeated = false;
+        }
         commit(); renderInitList(listEl);
       };
       row.querySelectorAll("[data-macro]").forEach(b => b.addEventListener("click", () => {
         const m2 = findMonster(c.monsterId);
-        if (m2) macroAttack(c, m2, m2.attacks[+b.dataset.macro]);
+        if (!m2) return;
+        const atk = m2.attacks[+b.dataset.macro];
+        if (!atk) return;
+        const rm = /Recharge\s*(\d+)\s*[-–]\s*(\d+)/i.exec(atk.name || "");
+        if (rm && c.rechargeBlocked) { toast(`⏳ ${atk.name} : recharge non réussie — réutilisable au prochain round`, "error"); return; }
+        macroAttack(c, m2, atk);
+        /* v23 — Recharge : après usage, un d6 décide si l'attaque revient */
+        if (rm) {
+          const thr = +rm[1];
+          const r6 = Dice.rollDie(6);
+          if (r6 >= thr) { c.rechargeBlocked = false; chron("♻️", `${atk.name} : recharge réussie (${r6} ≥ ${thr}) — réutilisable au prochain round`); }
+          else { c.rechargeBlocked = true; chron("♻️", `${atk.name} : recharge manquée (${r6} < ${thr}) — indisponible ce round`); }
+        }
+        commit(); renderInitList(listEl); /* v23 : rafraîchir le tracker après dégâts/recharge */
+      }));
+      /* v23 — cible désignée */
+      const targetInput = row.querySelector("[data-target]");
+      targetInput.value = c.targetId || "";
+      targetInput.addEventListener("change", () => { c.targetId = targetInput.value || null; commit(); });
+      /* v23 — concentration */
+      row.querySelector("[data-conc]").addEventListener("click", () => {
+        openModal(`Concentration — ${esc(c.name)}`, `
+          <div class="field"><label>Sort maintenu (videz pour arrêter)</label><input id="conc-name" value="${esc(c.concentration || "")}" placeholder="Ex : Poigne gluante"></div>
+          <div class="tiny muted mt">Tant qu'il concentre, chaque dégât subi déclenche une sauvegarde CON (DD max(10 ; dégâts/2)). Un échec interrompt le sort.</div>
+        `, modal => {
+          const ok = document.createElement("button");
+          ok.className = "primary"; ok.textContent = "OK";
+          ok.addEventListener("click", () => {
+            const v = modal.querySelector("#conc-name").value.trim();
+            c.concentration = v || null;
+            if (v) chron("🌀", `${c.name} concentre « ${v} »`);
+            commit(); modal.closest(".modal-backdrop").remove(); renderInitList(listEl);
+          });
+          modal.querySelector(".modal-actions").prepend(ok);
+        });
+      });
+      /* v23 — PV temporaires */
+      row.querySelector("[data-temphp]").addEventListener("click", () => {
+        openModal(`PV temporaires — ${esc(c.name)}`, `
+          <div class="field"><label>Montant (0 pour retirer)</label><input id="temp-hp" type="number" min="0" max="99" value="${c.tempHp || 0}"></div>
+          <div class="tiny muted mt">Ils absorbent les dégâts en premier et disparaissent au repos long. En jeu, on ne les cumule pas : le nouveau montant remplace l'ancien.</div>
+        `, modal => {
+          const ok = document.createElement("button");
+          ok.className = "primary"; ok.textContent = "OK";
+          ok.addEventListener("click", () => {
+            c.tempHp = Math.max(0, +modal.querySelector("#temp-hp").value || 0);
+            if (c.tempHp) chron("🛡️", `${c.name} gagne ${c.tempHp} PV temporaires`);
+            commit(); modal.closest(".modal-backdrop").remove(); renderInitList(listEl);
+          });
+          modal.querySelector(".modal-actions").prepend(ok);
+        });
+      });
+      /* v23 — retarder son tour */
+      row.querySelector("[data-delay]").addEventListener("click", () => {
+        if (!session.combat.active) { toast("Le combat n'est pas actif", "error"); return; }
+        if (!isActive) { toast("Ce n'est pas son tour — utilisez ▲/▼ pour réordonner", "error"); return; }
+        const idx = session.combatants.indexOf(c);
+        session.combatants.splice(idx, 1);
+        session.combatants.push(c);
+        if (session.combat.turnIndex >= session.combatants.length) session.combat.turnIndex = 0;
+        chron("⏳", `${c.name} retarde son tour et agira en fin d'ordre`);
+        toast(`⏳ ${c.name} retarde son tour`);
+        commit(); renderInitList(listEl);
+      });
+      /* v23 — actions légendaires */
+      row.querySelectorAll("[data-leg]").forEach(b => b.addEventListener("click", () => {
+        c.legendary = c.legendary || { used: 0, max: 3 };
+        const dir = +b.dataset.leg;
+        c.legendary.used = Math.max(0, Math.min(c.legendary.max, c.legendary.used + dir));
+        if (dir < 0) chron("⭐", `${c.name} dépense 1 action légendaire (${c.legendary.used}/${c.legendary.max})`);
+        commit(); renderInitList(listEl);
       }));
       row.querySelectorAll("[data-dmg]").forEach(b => b.addEventListener("click", () => applyHp(+b.dataset.dmg)));
       row.querySelector("[data-ac-input]").addEventListener("change", e => {
@@ -2856,6 +3082,8 @@ const DM = (() => {
       row.querySelector("[data-down]").addEventListener("click", () => reorder(1));
       listEl.appendChild(row);
     });
+    /* v23 — jeton du combattant actif surligné sur la carte */
+    highlightActiveTurn();
   }
 
   /* ================= ONGLET PERSONNAGES ================= */

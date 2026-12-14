@@ -1344,3 +1344,25 @@ button.icon { min-width: 26px; min-height: 26px; }
 .inv-magic { color: var(--gold, #c9a227); font-weight: 600; }
 #inv-list { margin-top: .4rem; }
 [data-cast] { white-space: nowrap; }
+
+/* ===== v23.0 — Combat de niveau Foundry ===== */
+.init-row.defeated { opacity: .55; filter: grayscale(.6); }
+.init-row.defeated .hpbar { filter: grayscale(1); }
+.legendary-chip {
+  display: inline-flex; align-items: center; gap: .25rem;
+  background: rgba(255,209,102,.12); border: 1px solid rgba(255,209,102,.35);
+  color: var(--gold, #ffd166); border-radius: 999px; padding: 1px 8px;
+  font-size: .72rem;
+}
+.token.active-turn,
+.token.turn-token {
+  outline: 3px solid #ffd166;
+  outline-offset: 2px;
+  border-radius: 50%;
+  animation: activeTurnPulse 1.4s ease-in-out infinite;
+  z-index: 5;
+}
+@keyframes activeTurnPulse {
+  0%, 100% { outline-color: rgba(255,209,102,.95); outline-offset: 2px; }
+  50%      { outline-color: rgba(255,209,102,.35); outline-offset: 5px; }
+}

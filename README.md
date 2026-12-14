@@ -156,6 +156,23 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 | 5 | **Nouvelle bannière d'accueil** (table du MJ, bougies, parchemin, dés) | Page d'accueil |
 | 6 | **Direction artistique « Grand Grimoire »** : typographie small-caps, titres dorés en dégradé, panneaux à liseré intérieur, boutons or en relief, onglets segmentés, modales ornées, bulles de chat, frise de chronique, journal de dés stylé, scrollbars et toasts à thème | Partout |
 
+## Nouveautés v23.0 — « Combat de niveau Foundry »
+
+Dix mécaniques de combat issues des meilleurs VTT (Foundry, Roll20) :
+
+| # | Mécanique | Où |
+|---|---|---|
+| 1 | **Ciblage + dégâts automatiques** : désignez une cible par combattant (menu 🎯) ; l'attaque est jetée contre sa CA, les dégâts sont infligés automatiquement (critique = dés doublés, échec = 0) | Tracker d'initiative |
+| 2 | **Concentration (MJ)** : bouton 🌀 « sort maintenu » ; chaque dégât subi déclenche une sauvegarde CON (DD max(10 ; dégâts/2)), échec = concentration perdue et consignée | Ligne de combattant |
+| 3 | **Actions légendaires** : compteur ⭐ 0/3 par combattant (+/−), rechargé automatiquement à chaque round | Ligne de combattant |
+| 4 | **Recharge (5-6)** : les attaques « Recharge 5-6 » tirent un d6 après usage ; ≥ 5 = réutilisable, sinon indisponible jusqu'au round suivant (bouton marqué ⏳) | Macros d'attaque |
+| 5 | **Initiative groupée** : bouton 🧬 — tous les monstres identiques partagent la même initiative (un seul jet par type) | Barre du tracker |
+| 6 | **Défaite automatique** : une créature à 0 PV est marquée ☠️ Défaite (ligne grisée), relevée si soignée | Tracker |
+| 7 | **Retarder son tour** : bouton ⏳ sur le combattant actif — repoussé en fin d'ordre, le tour passe au suivant | Ligne de combattant |
+| 8 | **PV temporaires** : bouton 🛡️ — absorbent les dégâts en premier, expirent au repos long | Ligne de combattant |
+| 9 | **Jeton actif surligné** : le jeton du combattant dont c'est le tour pulse en or sur la carte | Carte |
+| 10 | **Dégâts de zone** : bouton ⚡ Zone — dés de dégâts, type, sauvegarde (DEX/CON…) et DD ; réussite = demi-dégâts ; concentrés et défaites gérés automatiquement | Barre du tracker |
+
 ## Nouveautés v22.0 — « Bestiaire infini »
 
 Le bestiaire passe de 50 à **217 créatures**, entièrement en français :
@@ -430,7 +447,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v22.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v23.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

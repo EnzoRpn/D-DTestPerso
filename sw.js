@@ -1,7 +1,7 @@
 /* ===== sw.js v13 — cache hors-ligne (PWA) =====
    Les fichiers de l'appli sont servis depuis le cache et rafraîchis en tâche de fond ;
    les données (/api/) et les téléversements (/uploads/) restent toujours en ligne. */
-const CACHE = "gs-dnd-v220";
+const CACHE = "gs-dnd-v230";
 const CORE = [
   "./", "./index.html", "./manifest.json",
   "./css/styles.css",
