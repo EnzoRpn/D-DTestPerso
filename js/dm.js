@@ -17,6 +17,9 @@ const DM = (() => {
     lastPlaced: null,
     escBound: false,
     bestiaryFilter: "",
+    bestiaryType: "",
+    bestiaryCr: "",
+    bestiarySort: "cr",
     selectedMonsterId: null,
     multiIds: [],
     tplA: null,
@@ -2137,6 +2140,21 @@ const DM = (() => {
         <div class="panel">
           <div class="panel-title"><h3>Créatures</h3><button class="small primary" id="btn-add-monster">+ Créer</button></div>
           <input id="bestiary-search" placeholder="🔍 Rechercher…" value="${esc(st.bestiaryFilter)}">
+          <div class="row mt" style="gap:.4rem;flex-wrap:wrap">
+            <select id="bestiary-type" style="width:auto;flex:1;min-width:140px">
+              <option value="">Tous les types</option>
+              ${[...new Set(PRESET_MONSTERS.map(m => (m.type || "Autre").split(" (")[0]))].sort().map(t => `<option value="${esc(t)}" ${st.bestiaryType === t ? "selected" : ""}>${esc(t)}</option>`).join("")}
+            </select>
+            <select id="bestiary-cr" style="width:auto">
+              <option value="">FP : tous</option>
+              ${["0", "1/8", "1/4", "1/2", "1", "2", "3", "5", "7", "10", "15", "20", "30"].map(c => `<option value="${c}" ${st.bestiaryCr === c ? "selected" : ""}>FP ≤ ${c}</option>`).join("")}
+            </select>
+            <select id="bestiary-sort" style="width:auto">
+              <option value="cr">Tri : FP</option>
+              <option value="name" ${st.bestiarySort === "name" ? "selected" : ""}>Tri : nom</option>
+            </select>
+          </div>
+          <div class="tiny muted" id="bestiary-count"></div>
           <div id="bestiary-list" class="mt"></div>
         </div>
         <div class="panel" id="monster-detail"></div>
@@ -2150,14 +2168,24 @@ const DM = (() => {
       st.bestiaryFilter = e.target.value; renderBestiaryList();
     });
     content.querySelector("#btn-add-monster").addEventListener("click", () => openMonsterModal(null));
+    content.querySelector("#bestiary-type").addEventListener("change", e => { st.bestiaryType = e.target.value; renderBestiaryList(); });
+    content.querySelector("#bestiary-cr").addEventListener("change", e => { st.bestiaryCr = e.target.value; renderBestiaryList(); });
+    content.querySelector("#bestiary-sort").addEventListener("change", e => { st.bestiarySort = e.target.value; renderBestiaryList(); });
   }
 
   function renderBestiaryList() {
     const list = container.querySelector("#bestiary-list");
     const q = st.bestiaryFilter.toLowerCase();
+    const crMax = crNum(st.bestiaryCr || "");
     const items = [...PRESET_MONSTERS, ...session.bestiary].filter(m =>
-      !q || m.name.toLowerCase().includes(q) || (m.type || "").toLowerCase().includes(q)
+      (!q || m.name.toLowerCase().includes(q) || (m.type || "").toLowerCase().includes(q))
+      && (!st.bestiaryType || (m.type || "Autre").split(" (")[0] === st.bestiaryType)
+      && (st.bestiaryCr === undefined || st.bestiaryCr === "" || crNum(m.cr) <= crMax)
     );
+    if (st.bestiarySort === "name") items.sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    else items.sort((a, b) => crNum(a.cr) - crNum(b.cr) || a.name.localeCompare(b.name, "fr"));
+    const countEl = container.querySelector("#bestiary-count");
+    if (countEl) countEl.textContent = items.length + " créature" + (items.length > 1 ? "s" : "") + " (sur " + (PRESET_MONSTERS.length + (session.bestiary || []).length) + " au total)";
     list.innerHTML = items.length ? ""
       : (q ? `<div class="empty">Aucune créature ne correspond à « ${esc(q)} ». Vérifiez l'orthographe ou ajoutez-la au bestiaire.</div>`
            : `<div class="empty">Bestiaire vide — parcourez les créatures SRD ci-dessous ou ajoutez la vôtre.</div>`);

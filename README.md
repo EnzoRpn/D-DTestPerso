@@ -156,6 +156,19 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 | 5 | **Nouvelle bannière d'accueil** (table du MJ, bougies, parchemin, dés) | Page d'accueil |
 | 6 | **Direction artistique « Grand Grimoire »** : typographie small-caps, titres dorés en dégradé, panneaux à liseré intérieur, boutons or en relief, onglets segmentés, modales ornées, bulles de chat, frise de chronique, journal de dés stylé, scrollbars et toasts à thème | Partout |
 
+## Nouveautés v22.0 — « Bestiaire infini »
+
+Le bestiaire passe de 50 à **217 créatures**, entièrement en français :
+
+- **167 monstres SRD 5.1** importés depuis la traduction française officielle sous licence CC-BY 4.0 ([5e-CC-Fr](https://github.com/5e-CC-Fr/5e-CC-Fr.github.io)) : Dragon rouge adulte, Liche, Gorgone, Efreet, Homoncule, et des centaines d'autres — statblocks complets (CA, PV, dés de vie, caractéristiques, attaques avec portées, traits, immunités).
+- **Attaques de statblock jouables** : chaque attaque importée est jetable depuis l'inspecteur en combat (bonus, dés de dégâts, type de dégâts) via les macros existantes.
+- **Filtres de bestiaire** : recherche par nom + filtre par **type** (Dragon, Mort-vivant, Élémentaire…), filtre par **facteur de puissance max**, tri par FP ou alphabétique, compteur « N créatures (sur M au total) ».
+- **Fusion automatique** : les 50 monstres manuels d'origine restent présents ; les SRD sont ajoutés sans doublon. Total : 217 créatures au bestiaire.
+
+> **Crédit / licence** : Les données de monstres proviennent du *System Reference Document 5.1* (« SRD 5.1 ») de Wizards of the Coast, via la traduction française **5e-CC-Fr**, sous licence **Creative Commons Attribution 4.0 (CC-BY 4.0)**. Toute redistribution de cette application doit conserver cette attribution.
+
+> *Limite assumée : quelques créatures du SRD 5.1 complet (Succube, Slaad…) ne figurent pas dans la source française utilisée ; le bestiaire peut être enrichi manuellement depuis l'interface.*
+
 ## Nouveautés v21.1 — « Fonds de carte photo »
 
 Tous les visuels de carte passent en **vraies textures photographiques top-down 2K** (ambientCG, CC0) :
@@ -417,7 +430,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v21.1**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v22.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

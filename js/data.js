@@ -565,6 +565,15 @@ const PRESET_MONSTERS = [
   },
 ];
 
+/* v22.0 — Bestiaire SRD 5.1 complet (français, CC-BY 4.0) fusionné au bestiaire de base.
+   Les 50 créatures faites main sont conservées (icônes/portraits) ; les SRD homonymes
+   sont écartés par le dédoublonnage fait au moment de la génération. */
+if (typeof window !== "undefined" && Array.isArray(window.SRD_MONSTERS)) {
+  const __knownSRD = new Set(PRESET_MONSTERS.map(m => m.name.toLowerCase()));
+  window.SRD_MONSTERS.forEach(m => {
+    if (!__knownSRD.has(m.name.toLowerCase())) PRESET_MONSTERS.push(m);
+  });
+}
 /* Spells (liste courte SRD) */
 const PRESET_SPELLS = [
   { name: "Trait de feu", level: 0, school: "Évocation", note: "1d10 feu, portée 36 m" },
