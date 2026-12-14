@@ -156,6 +156,16 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 | 5 | **Nouvelle bannière d'accueil** (table du MJ, bougies, parchemin, dés) | Page d'accueil |
 | 6 | **Direction artistique « Grand Grimoire »** : typographie small-caps, titres dorés en dégradé, panneaux à liseré intérieur, boutons or en relief, onglets segmentés, modales ornées, bulles de chat, frise de chronique, journal de dés stylé, scrollbars et toasts à thème | Partout |
 
+## Nouveautés v21.1 — « Fonds de carte photo »
+
+Tous les visuels de carte passent en **vraies textures photographiques top-down 2K** (ambientCG, CC0) :
+
+- **5 thèmes de sol** (Donjon, Plaine, Caverne, Désert, Neige) : dalles de pierre, herbe, roche, sable et neige en photos seamless 2048×2048, à l'échelle des cases (une répétition = 4 à 6 cases, indépendante du zoom).
+- **16 fonds de scène** (Taverne, Crypte, Temple, Port, Montagne, Forêt, Village, Marché, Marais, Canyon, Palais, Ruines, Église, Désert, Île, Donjon profond) : photos de sol 2048×1536 au ratio exact des cartes, étalonnées par scène (taverne à la lueur des bougies, canyon rougeoyant, crypte aux ténèbres profondes…).
+- Rendu mémoire maîtrisé : ~9 Mo d'assets ajoutés, décodage RAM maîtrisé (~16 Mo par texture au pire) — sans impact sur les machines modestes.
+
+Voir `assets/textures/CREDITS.md` pour le détail des matériaux.
+
 ## Nouveautés v21.0 — Codex Aureus
 
 Refonte graphique complète : l'interface quitte les textures dessinées pour de **vrais matériaux photographiques** (téléchargés depuis des bibliothèques CC0 : Poly Haven, ambientCG, archives NASA).
@@ -407,7 +417,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v21.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v21.1**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

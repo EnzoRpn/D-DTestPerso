@@ -8,11 +8,11 @@ const MapView = (() => {
 
   /* Thèmes visuels des cartes (textures procédurales) */
   const THEMES = {
-    donjon: { name: "🏰 Donjon", floor: "#1a2030", floor2: "#1f2637", wall: "#39415e", wallTop: "#4c5680", grid: "rgba(150,170,255,.10)", tex: "tex-donjon" },
-    plaine: { name: "🌿 Plaine", floor: "#2f4a26", floor2: "#365429", wall: "#4a3a26", wallTop: "#5d4b32", grid: "rgba(255,255,255,.05)", tex: "tex-plaine" },
-    caverne: { name: "🕸️ Caverne", floor: "#1d1a22", floor2: "#232030", wall: "#3a3444", wallTop: "#4c4458", grid: "rgba(160,140,200,.07)", tex: "tex-caverne" },
-    desert: { name: "🏜️ Désert", floor: "#6b5a34", floor2: "#776438", wall: "#8a7040", wallTop: "#a08652", grid: "rgba(255,255,255,.06)", tex: "tex-desert" },
-    neige: { name: "❄️ Neige", floor: "#3a4250", floor2: "#424b5a", wall: "#5a6474", wallTop: "#707c8c", grid: "rgba(255,255,255,.08)", tex: "tex-neige" },
+    donjon: { name: "🏰 Donjon", floor: "#1a2030", floor2: "#1f2637", wall: "#39415e", wallTop: "#4c5680", grid: "rgba(150,170,255,.10)", tex: "tex-donjon", tileCells: 6 },
+    plaine: { name: "🌿 Plaine", floor: "#2f4a26", floor2: "#365429", wall: "#4a3a26", wallTop: "#5d4b32", grid: "rgba(255,255,255,.05)", tex: "tex-plaine", tileCells: 4 },
+    caverne: { name: "🕸️ Caverne", floor: "#1d1a22", floor2: "#232030", wall: "#3a3444", wallTop: "#4c4458", grid: "rgba(160,140,200,.07)", tex: "tex-caverne", tileCells: 5 },
+    desert: { name: "🏜️ Désert", floor: "#6b5a34", floor2: "#776438", wall: "#8a7040", wallTop: "#a08652", grid: "rgba(255,255,255,.06)", tex: "tex-desert", tileCells: 5 },
+    neige: { name: "❄️ Neige", floor: "#3a4250", floor2: "#424b5a", wall: "#5a6474", wallTop: "#707c8c", grid: "rgba(255,255,255,.08)", tex: "tex-neige", tileCells: 5 },
   };
 
   function theme(map) { return THEMES[(map && map.theme) || "donjon"] || THEMES.donjon; }
@@ -339,7 +339,7 @@ const MapView = (() => {
 
   function drawBgCover(ctx, bp, w, h) {
     ctx.drawImage(bp.img, bp.ox, bp.oy, bp.dw, bp.dh);
-    ctx.fillStyle = "rgba(0,0,0,.24)";
+    ctx.fillStyle = "rgba(0,0,0,.18)";
     ctx.fillRect(0, 0, w, h);
   }
 
@@ -355,6 +355,18 @@ const MapView = (() => {
     img.onerror = () => { texCache[th.tex] = null; };
     img.src = "assets/textures/" + th.tex + ".jpg";
     return null;
+  }
+
+  /* v21.1 — Échelle du sol « VTT moderne » : la texture photographique 2K
+     couvre tileCells cases de côté, indépendamment du zoom (setTransform du
+     pattern). Repli silencieux si DOMMatrix / setTransform est indisponible. */
+  function scalePattern(pattern, th, cached) {
+    try {
+      if (pattern && typeof pattern.setTransform === "function" && typeof DOMMatrix === "function") {
+        const s = (th.tileCells || 6) * CELL / cached.width;
+        pattern.setTransform(new DOMMatrix([s, 0, 0, s, 0, 0]));
+      }
+    } catch (e) { /* texture à l'échelle native */ }
   }
 
   function drawTerrain(canvas, map, opts) {
@@ -373,6 +385,7 @@ const MapView = (() => {
       const cached = texCache[th.tex];
       if (cached) {
         pattern = typeof ctx.createPattern === "function" ? ctx.createPattern(cached, "repeat") : null;
+        scalePattern(pattern, th, cached);
       } else {
         themeTexture(th);
       }
@@ -713,7 +726,10 @@ const MapView = (() => {
     let pattern = null;
     if (!bp && th.tex) {
       const cached = texCache[th.tex];
-      if (cached) pattern = typeof ctx.createPattern === "function" ? ctx.createPattern(cached, "repeat") : null;
+      if (cached) {
+        pattern = typeof ctx.createPattern === "function" ? ctx.createPattern(cached, "repeat") : null;
+        scalePattern(pattern, th, cached);
+      }
       else themeTexture(th);
     }
     for (const c of cells) {
