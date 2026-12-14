@@ -156,6 +156,25 @@ Les icônes SVG du dossier `assets/icons/` proviennent de [game-icons.net](https
 | 5 | **Nouvelle bannière d'accueil** (table du MJ, bougies, parchemin, dés) | Page d'accueil |
 | 6 | **Direction artistique « Grand Grimoire »** : typographie small-caps, titres dorés en dégradé, panneaux à liseré intérieur, boutons or en relief, onglets segmentés, modales ornées, bulles de chat, frise de chronique, journal de dés stylé, scrollbars et toasts à thème | Partout |
 
+## Nouveautés v21.0 — Codex Aureus
+
+Refonte graphique complète : l'interface quitte les textures dessinées pour de **vrais matériaux photographiques** (téléchargés depuis des bibliothèques CC0 : Poly Haven, ambientCG, archives NASA).
+
+| Matériau | Source (CC0 / domaine public) | Utilisation |
+|---|---|---|
+| Cuir tanné sombre | Poly Haven — brown_leather | Fond de l'interface, panneaux, topbar, boutons, toasts |
+| Velours bordeaux | Poly Haven — velour_velvet | Mode Table (fond plein écran) |
+| Pierre de château | Poly Haven — castle_brick_01 | Cadre de la carte (avec inlay doré) |
+| Parchemin vieilli | ambientCG — Paper005 (toné) | Carte de titre d'annonce de session, théâtre des dés |
+| Bois de table | ambientCG — WoodFloor064 | Réserves texture (surfaces boisées) |
+| Feuille d'or | ambientCG — Metal048A (toné or) | Titres h1/h2, nom de l'appli, boutons primaires |
+| Ciel étoilé / Voie lactée | NASA — photo ISS (domaine public) | Écran d'ouverture et bannière d'accueil |
+| EB Garamond | Google Fonts (@fontsource) | Prose, états vides, sous-titres, cartouche des dés |
+
+- **Théâtre des dés sur parchemin** : le résultat du jet s'affiche désormais sur un vrai parchemin à l'encre foncée — lisible de l'autre bout de la table, critique en cire rouge.
+- **Carte de titre en parchemin** : l'annonce de session arrive comme une carte d'invitation avec sceau de cire.
+- **Accessibilité vérifiée** : audit du rendu réel (Chromium) — 0 défaut de contraste WCAG AA, 0 élément sans nom accessible, 0 débordement horizontal à 320 px.
+
 ## Documentation
 
 **[Télécharger le tutoriel complet (PDF, 20 pages)](docs/TUTORIEL-Griffes-et-Sortileges-v14.pdf)** — guide détaillé côté Maître du Jeu et côté joueurs : installation, mises à jour, accès distant (Cloudflare), création de personnage, atelier de carte, combat, musiques & ambiances, dépannage.
@@ -388,7 +407,7 @@ L'application de base pèse **environ 15 Mo** (code ~0,7 Mo, portraits HD ~0,8 M
 
 ## Vérifier sa version
 
-Un badge de version (**v20.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
+Un badge de version (**v21.0**) est affiché en haut à droite de l'application. S'il n'apparaît pas ou affiche une ancienne version, vous exécutez une copie périmée : faites **Ctrl+F5** (vide le cache), ou mettez à jour le dépôt (`git pull origin main`). La console du navigateur (F12) affiche aussi la version au chargement.
 
 ## Limites connues
 

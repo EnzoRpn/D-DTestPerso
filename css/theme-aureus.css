@@ -1,0 +1,272 @@
+/* ================================================================
+   CODEX AUREUS — v21.0
+   Refonte graphique : reliure de grimoire de luxe en matériaux réels.
+   Textures photographiques CC0 (Poly Haven / ambientCG), feuille d'or,
+   parchemin vieilli, ciel étoilé d'après photographie.
+   Cette couche se charge APRÈS theme-codex.css et en affine tout.
+   ================================================================ */
+
+/* ---------- Polices : EB Garamond pour la prose ---------- */
+@font-face { font-family: "EB Garamond"; src: url("../assets/fonts/ebgaramond-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "EB Garamond"; src: url("../assets/fonts/ebgaramond-500.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "EB Garamond"; src: url("../assets/fonts/ebgaramond-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "EB Garamond"; src: url("../assets/fonts/ebgaramond-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "EB Garamond"; src: url("../assets/fonts/ebgaramond-700i.woff2") format("woff2"); font-weight: 700; font-style: italic; font-display: swap; }
+
+:root {
+  --font-serif: "EB Garamond", Georgia, serif;
+  --leather: #17120c;
+  --wax: #7d2f23;
+  --ink: #241b10;
+}
+
+/* ---------- Le fond : un vrai cuir tanné, éclairé à la bougie ---------- */
+body::before {
+  background: url("../assets/textures/aureus-leather.jpg") center / 512px repeat !important;
+  opacity: 0.62 !important;
+  filter: saturate(0.92);
+}
+body::after {
+  background:
+    radial-gradient(1100px 460px at 50% -6%, rgba(255, 176, 84, 0.075), transparent 62%),
+    radial-gradient(900px 380px at 12% 8%, rgba(255, 150, 60, 0.045), transparent 60%),
+    radial-gradient(900px 380px at 88% 8%, rgba(255, 150, 60, 0.045), transparent 60%),
+    radial-gradient(1700px 1000px at 50% 125%, rgba(0, 0, 0, 0.62), transparent 58%) !important;
+}
+
+/* ---------- Panneaux : cuir gaufré, liseré or, coins carrés élégants ---------- */
+.panel, .card {
+  background:
+    linear-gradient(180deg, rgba(255, 236, 200, 0.045), rgba(0, 0, 0, 0.16) 42%),
+    url("../assets/textures/aureus-leather.jpg") center / 340px repeat,
+    var(--panel);
+  border: 1px solid var(--line);
+  box-shadow:
+    var(--shadow-1),
+    inset 0 1px 0 rgba(255, 236, 200, 0.07),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+}
+.panel-title h3 {
+  color: var(--gold-hi) !important;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+}
+/* Filet or sous chaque titre de panneau, comme un fer à dorer */
+.panel-title { border-bottom: none; position: relative; }
+.panel-title::after {
+  content: ""; position: absolute; left: 0.9rem; right: 0.9rem; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(201, 169, 97, 0.55), transparent);
+}
+
+/* ---------- Titres en feuille d'or véritable ---------- */
+h1, h2 {
+  background:
+    linear-gradient(178deg, rgba(10, 8, 5, 0.18) 18%, transparent 40%),
+    url("../assets/textures/aureus-gold.jpg") center / 190px repeat,
+    linear-gradient(180deg, var(--gold-hi), var(--gold));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: var(--gold-hi);
+  text-shadow: none;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+}
+.brand-text {
+  background:
+    url("../assets/textures/aureus-gold.jpg") center / 150px repeat,
+    linear-gradient(180deg, var(--gold-hi), var(--gold));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: var(--gold-hi);
+  filter: drop-shadow(0 1px 5px rgba(0, 0, 0, 0.7));
+}
+
+/* ---------- Prose et états vides en Garamond ---------- */
+.fell, .empty, .hero .subtitle, .muted.tiny {
+  font-family: var(--font-serif);
+}
+.empty { letter-spacing: 0.01em; }
+
+/* ---------- Boutons : laiton patiné ---------- */
+button, .btn {
+  background:
+    linear-gradient(180deg, rgba(255, 240, 210, 0.05), rgba(0, 0, 0, 0.18)),
+    url("../assets/textures/aureus-leather.jpg") center / 220px repeat,
+    var(--panel-3);
+  border: 1px solid var(--line-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.08), 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+button:hover, .btn:hover { background:
+    linear-gradient(180deg, rgba(255, 240, 210, 0.08), rgba(0, 0, 0, 0.16)),
+    url("../assets/textures/aureus-leather.jpg") center / 220px repeat, #2b2418;
+  border-color: var(--gold-deep); }
+button.primary, .btn.primary {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 245, 0.32), rgba(120, 84, 20, 0.28) 82%),
+    url("../assets/textures/aureus-gold.jpg") center / 130px repeat,
+    linear-gradient(180deg, var(--gold-hi), var(--gold));
+  color: var(--gold-ink);
+  text-shadow: 0 1px 0 rgba(255, 250, 230, 0.5);
+}
+
+/* ---------- Champs : encre sur sombre, focus doré ---------- */
+input, select, textarea {
+  background: rgba(10, 8, 6, 0.82) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- Barre supérieure : cuir plein, filet or ---------- */
+.topbar {
+  background:
+    linear-gradient(180deg, rgba(255, 236, 200, 0.03), rgba(0, 0, 0, 0.28)),
+    url("../assets/textures/aureus-leather.jpg") center / 340px repeat, #100d09;
+  border-bottom: 1px solid var(--line-gold);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+.topbar-session strong { font-family: var(--font-display); letter-spacing: 0.04em; }
+
+/* ---------- Modales : cuir + cadre à double filet ---------- */
+.modal {
+  background:
+    linear-gradient(180deg, rgba(255, 236, 200, 0.04), rgba(0, 0, 0, 0.18) 50%),
+    url("../assets/textures/aureus-leather.jpg") center / 340px repeat, var(--panel);
+  border: 1px solid var(--gold-deep);
+  box-shadow: var(--shadow-pop), inset 0 0 0 1px rgba(201, 169, 97, 0.18), inset 0 0 0 5px rgba(8, 6, 4, 0.65);
+}
+
+/* ---------- Héro d'accueil : ciel étoilé photographié ---------- */
+.hero.hero-banner {
+  background: url("../assets/textures/aureus-night.jpg") center / cover no-repeat;
+  border: 1px solid var(--line-gold);
+  box-shadow: var(--shadow-2), inset 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 0 90px rgba(0, 0, 0, 0.4);
+}
+.hero.hero-banner::before {
+  background:
+    linear-gradient(180deg, rgba(8, 8, 14, 0.10), rgba(10, 9, 7, 0.55) 55%, rgba(10, 9, 7, 0.88) 86%),
+    radial-gradient(60% 55% at 50% 88%, rgba(124, 42, 32, 0.30), transparent 72%);
+}
+.hero.hero-banner h1 {
+  font-family: "Cinzel Decorative", var(--font-display);
+  filter: drop-shadow(0 3px 14px rgba(0, 0, 0, 0.9));
+}
+.hero .subtitle { font-style: italic; font-size: 1.02rem; }
+.hero-chip { background: rgba(12, 10, 8, 0.66); backdrop-filter: blur(2px); }
+
+/* ---------- Écran d'ouverture : le portail sous les étoiles ---------- */
+#splash {
+  background:
+    radial-gradient(1000px 480px at 50% 26%, rgba(201, 169, 97, 0.08), transparent 62%),
+    url("../assets/textures/aureus-night.jpg") center / cover no-repeat,
+    #070604;
+}
+#splash::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(75% 70% at 50% 42%, transparent 40%, rgba(4, 3, 2, 0.72) 100%);
+}
+.splash-title {
+  font-family: "Cinzel Decorative", var(--font-display);
+  background:
+    url("../assets/textures/aureus-gold.jpg") center / 150px repeat,
+    linear-gradient(180deg, #f4e0ae, var(--gold));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: var(--gold-hi);
+  filter: drop-shadow(0 2px 22px rgba(201, 169, 97, 0.35));
+}
+.splash-sub { font-family: var(--font-serif); font-style: italic; }
+
+/* ---------- Carte de titre : vrai parchemin + encre + sceau de cire ---------- */
+.titlecard {
+  background: rgba(5, 4, 3, 0.78);
+  backdrop-filter: blur(3px);
+}
+.titlecard-inner {
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(255, 250, 235, 0.30), transparent 55%),
+    url("../assets/textures/aureus-parchment.jpg") center / 420px repeat,
+    #d9c294;
+  color: var(--ink);
+  border: 1px solid #8a6a35;
+  box-shadow: var(--shadow-pop), inset 0 0 0 1px rgba(120, 88, 40, 0.35), inset 0 0 60px rgba(105, 72, 28, 0.28);
+}
+.titlecard .titlecard-inner h2,
+.titlecard h2, .titlecard strong {
+  color: var(--ink) !important;
+  background: none; -webkit-background-clip: initial; background-clip: initial;
+  -webkit-text-fill-color: var(--ink);
+  text-shadow: 0 1px 0 rgba(255, 250, 235, 0.5);
+  filter: none;
+}
+.titlecard .fell { color: #4a3a22 !important; -webkit-text-fill-color: #4a3a22; }
+.titlecard .titlecard-enter, .titlecard .muted, .titlecard p, .titlecard .tiny { color: #4a3a22 !important; -webkit-text-fill-color: #4a3a22; }
+.titlecard .titlecard-enter { letter-spacing: 3px; }
+.titlecard .titlecard-orn { color: var(--wax) !important; -webkit-text-fill-color: var(--wax); text-shadow: 0 1px 0 rgba(255, 250, 235, 0.4); }
+
+/* ---------- Théâtre des dés : parchemin et encre, lisible de loin ---------- */
+.dice3d-box {
+  background:
+    radial-gradient(130% 100% at 50% 0%, rgba(255, 250, 235, 0.34), transparent 58%),
+    url("../assets/textures/aureus-parchment.jpg") center / 380px repeat,
+    #d9c294;
+  border: 1px solid #8a6a35;
+  box-shadow: 0 26px 80px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(120, 88, 40, 0.4), inset 0 0 70px rgba(105, 72, 28, 0.30);
+}
+.dice3d-who { color: #5d4826 !important; font-family: var(--font-serif); font-style: italic; font-size: 1.05rem; }
+.dice3d-total { color: var(--ink) !important; text-shadow: 0 1px 0 rgba(255, 250, 235, 0.6) !important; }
+.dice3d-nota { color: #4a3a22 !important; }
+.dice3d-box.crit { border-color: var(--wax); box-shadow: 0 26px 80px rgba(0, 0, 0, 0.6), 0 0 60px rgba(255, 190, 90, 0.25), inset 0 0 70px rgba(150, 60, 30, 0.22); }
+.dice3d-box.crit .dice3d-total { color: #7d2f23 !important; }
+.dice3d-box.fail .dice3d-total { color: var(--wax) !important; }
+.dice3d-die polygon { fill: rgba(48, 38, 24, 0.94); stroke: #8a6a35; }
+.dice3d-die.crit polygon { stroke: #e8b34a; fill: rgba(70, 48, 18, 0.96); }
+.dice3d-die.fail polygon { stroke: #a03d2c; fill: rgba(64, 30, 22, 0.96); }
+.dice3d-face { color: #f3e6c8; }
+
+/* ---------- Cadre de carte : pierre de château + inlay or ---------- */
+.map-frame {
+  background:
+    linear-gradient(180deg, rgba(255, 236, 200, 0.06), rgba(0, 0, 0, 0.3)),
+    url("../assets/textures/aureus-stone.jpg") center / 300px repeat, #0f0d0a;
+  border: 1px solid var(--gold-deep);
+  box-shadow: var(--shadow-2), inset 0 0 0 1px rgba(201, 169, 97, 0.22), inset 0 0 0 4px rgba(6, 5, 3, 0.7);
+  padding: 8px;
+}
+.zoom-ctl button { background: rgba(24, 20, 14, 0.92); }
+
+/* ---------- Mode Table : fond de velours ---------- */
+body.table-mode {
+  background:
+    radial-gradient(1400px 700px at 50% -8%, rgba(255, 170, 80, 0.05), transparent 60%),
+    url("../assets/textures/aureus-velvet.jpg") center / 480px repeat, #120b09 !important;
+}
+#table-hud {
+  background:
+    linear-gradient(180deg, rgba(255, 236, 200, 0.04), rgba(0, 0, 0, 0.3)),
+    url("../assets/textures/aureus-leather.jpg") center / 340px repeat, rgba(18, 14, 10, 0.94);
+  border: 1px solid var(--line-gold);
+}
+
+/* ---------- Jet de dés dans le journal : encadré cuir ---------- */
+.roll-entry { background: rgba(16, 13, 9, 0.75); }
+.roll-entry.crit { background: rgba(201, 169, 97, 0.10); }
+
+/* ---------- Toasts, badges, listes ---------- */
+.toast { background: url("../assets/textures/aureus-leather.jpg") center / 300px repeat, #241f15; }
+.list-item { background: rgba(20, 16, 11, 0.72); }
+.list-item.selected { background: rgba(201, 169, 97, 0.10); }
+.pick-card { background: rgba(20, 16, 11, 0.72); }
+.pick-card.active { background: rgba(201, 169, 97, 0.10); }
+.ability-box { background: rgba(20, 16, 11, 0.72); }
+
+/* ---------- Barres de défilement en laiton ---------- */
+* { scrollbar-color: #5a4a2e transparent; }
+::-webkit-scrollbar-thumb { background: #5a4a2e; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: #6d5a38; background-clip: content-box; }
+
+/* ---------- Animation d'apparition des panneaux (discrète) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .panel, .card { animation: aureusSettle 0.35s ease both; }
+  @keyframes aureusSettle { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+}

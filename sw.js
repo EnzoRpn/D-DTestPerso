@@ -1,11 +1,13 @@
 /* ===== sw.js v13 — cache hors-ligne (PWA) =====
    Les fichiers de l'appli sont servis depuis le cache et rafraîchis en tâche de fond ;
    les données (/api/) et les téléversements (/uploads/) restent toujours en ligne. */
-const CACHE = "gs-dnd-v200";
+const CACHE = "gs-dnd-v210";
 const CORE = [
   "./", "./index.html", "./manifest.json",
   "./css/styles.css",
-    "./css/theme-codex.css",
+    "./css/theme-codex.css", "./css/theme-aureus.css",
+    "./assets/fonts/ebgaramond-400.woff2", "./assets/fonts/ebgaramond-500.woff2", "./assets/fonts/ebgaramond-600.woff2", "./assets/fonts/ebgaramond-700.woff2", "./assets/fonts/ebgaramond-700i.woff2",
+    "./assets/textures/aureus-leather.jpg", "./assets/textures/aureus-velvet.jpg", "./assets/textures/aureus-stone.jpg", "./assets/textures/aureus-parchment.jpg", "./assets/textures/aureus-wood.jpg", "./assets/textures/aureus-gold.jpg", "./assets/textures/aureus-night.jpg",
     "./assets/fonts/inter-400.woff2", "./assets/fonts/inter-500.woff2", "./assets/fonts/inter-600.woff2", "./assets/fonts/inter-700.woff2",
     "./assets/textures/codex-bg.jpg", "./assets/textures/codex-panel.jpg", "./assets/textures/codex-hero.jpg",
     "./assets/fonts/cinzel-decorative.woff2",
