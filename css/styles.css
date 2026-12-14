@@ -647,7 +647,8 @@ kbd {
   display: flex; align-items: center; justify-content: center;
   font-size: 1.3em; pointer-events: none;
 }
-.chip-x { background: none; border: none; color: inherit; cursor: pointer; font-size: .68rem; padding: 0 0 0 .12rem; }
+/* Cible tactile ≥24px via padding invisible compensé par marges négatives (WCAG 2.5.8) */
+.chip-x { background: none; border: none; color: inherit; cursor: pointer; font-size: .68rem; padding: .45rem .5rem .45rem .3rem; margin: -.45rem -.5rem -.45rem -.3rem; }
 .chip-x:hover { color: #ff8a80; }
 .chat-log {
   height: 230px; overflow-y: auto;

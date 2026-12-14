@@ -166,7 +166,9 @@ h3 { font-size: 1.02rem; }
 }
 .list-item:hover { border-color: var(--line-strong); }
 .list-item.selected { border-color: var(--gold); background: var(--panel-3); }
-.empty { color: var(--text-faint); font-style: italic; }
+/* WCAG AA : --text-faint (3,7:1) est sous le seuil 4,5:1 sur les panneaux —
+   les états vides restent en --text-dim (6,7:1), seule l'italique les distingue. */
+.empty { color: var(--text-dim); font-style: italic; }
 
 /* ---------- Boutons ---------- */
 button, .btn {
@@ -624,7 +626,7 @@ body.table-mode .update-banner { display: none !important; }
   0%, 100% { box-shadow: 0 0 10px rgba(201, 169, 97, .25); }
   50% { box-shadow: 0 0 20px rgba(232, 205, 139, .5); }
 }
-#table-hud .th-empty { color: var(--text-faint); font: 400 .85rem/1.3 var(--font-ui); }
+#table-hud .th-empty { color: var(--text-dim); font: 400 .85rem/1.3 var(--font-ui); }
 #table-hud-close {
   position: fixed; top: 10px; right: 12px; z-index: 71;
   padding: .45rem .8rem; border-radius: 10px;

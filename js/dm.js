@@ -2158,7 +2158,9 @@ const DM = (() => {
     const items = [...PRESET_MONSTERS, ...session.bestiary].filter(m =>
       !q || m.name.toLowerCase().includes(q) || (m.type || "").toLowerCase().includes(q)
     );
-    list.innerHTML = items.length ? "" : `<div class="empty">Aucune créature</div>`;
+    list.innerHTML = items.length ? ""
+      : (q ? `<div class="empty">Aucune créature ne correspond à « ${esc(q)} ». Vérifiez l'orthographe ou ajoutez-la au bestiaire.</div>`
+           : `<div class="empty">Bestiaire vide — parcourez les créatures SRD ci-dessous ou ajoutez la vôtre.</div>`);
     items.forEach(mon => {
       const isCustom = session.bestiary.some(b => b.id === mon.id);
       const item = document.createElement("div");
@@ -2740,7 +2742,7 @@ const DM = (() => {
   }
 
   function renderInitList(listEl) {
-    listEl.innerHTML = session.combatants.length ? "" : `<div class="empty">Aucun combatant. Ajoutez des créatures, jetons ou PJ.</div>`;
+    listEl.innerHTML = session.combatants.length ? "" : `<div class="empty">Aucun combattant. Ajoutez des créatures, jetons ou PJ.</div>`;
     session.combatants.forEach((c, i) => {
       const isActive = session.combat.active && i === session.combat.turnIndex;
       const row = document.createElement("div");

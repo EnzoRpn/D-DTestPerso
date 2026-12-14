@@ -63,7 +63,17 @@ const Store = (() => {
   }
 
   function save() {
-    localStorage.setItem(KEY, JSON.stringify(cache));
+    try {
+      localStorage.setItem(KEY, JSON.stringify(cache));
+    } catch (e) {
+      /* Quota dépassé (grandes cartes/images en base64) : signaler au lieu de casser le flux */
+      if (!window.__gsQuotaWarned) {
+        window.__gsQuotaWarned = true;
+        try {
+          if (typeof toast === "function") toast("⚠️ Stockage local plein — utilisez les téléversements serveur (images) ou exportez vos campagnes.", "error");
+        } catch (err) {}
+      }
+    }
   }
 
   /* ===== Sauvegardes horodatées (max 8, auto toutes les 12 h) ===== */
